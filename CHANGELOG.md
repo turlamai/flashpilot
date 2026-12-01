@@ -22,6 +22,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Fixed
 
+- **SocketCAN transport crashed on first bus open on Linux** — the FFI
+  used the box form of `#:save-errno`, which `make-ffi-call` rejects
+  on every current Racket (contract violation at library load), so no
+  CAN bus could ever open; errno now uses the portable
+  `#:save-errno 'posix` + `saved-errno` + `strerror` form.
+- **`SOL_CAN_RAW` socket level was wrong (1 instead of 101)** — the
+  CAN FD enable `setsockopt` silently set `SO_DONTROUTE` instead, so
+  buses opened with `#:canfd? #t` never actually accepted CAN FD
+  frames on the socket (classic frames kept working, masking the bug).
 - **RequestDownload block-length adoption is plausible-only** — an ECU
   answering `50 40 ...` with a zero size-length nibble (while appending
   the real block length anyway) used to collapse the transfer to

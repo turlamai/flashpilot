@@ -31,7 +31,7 @@
 (define siocgifindex #x8933)
 (define sol-socket 1)
 (define so-rcvtimeo 20)
-(define sol-can-raw 1)
+(define sol-can-raw 101)
 (define can-raw-fd-frames 5)
 
 ;; ----------------------------------------------------------------------------
@@ -139,7 +139,7 @@
 ;; libc bindings (lazy, cached; errno is read right after a failing call)
 ;; ----------------------------------------------------------------------------
 
-(struct socketcan-ffi (socket ioctl bind send recv close setsockopt errno-box))
+(struct socketcan-ffi (socket ioctl bind send recv close setsockopt strerror))
 
 (define ffi-box (box #f))
 
@@ -150,23 +150,26 @@
         f)))
 
 ;; errno captured by the immediately preceding foreign call.
+;; #:save-errno 'posix + (saved-errno) is the portable form: the box
+;; variant is rejected by make-ffi-call on every Racket this app runs,
+;; which crashed the first bus open on Linux.
 (define (last-errno-text ffi)
   (with-handlers ([exn:fail? (lambda (_) "unknown errno")])
-    (format "errno ~a" (lookup-errno (unbox (socketcan-ffi-errno-box ffi))))))
+    (format "errno ~a (~a)" (saved-errno)
+            ((socketcan-ffi-strerror ffi) (saved-errno)))))
 
 (define (load-socketcan-ffi!)
   (define lib (ffi-lib "libc.so.6"))
-  (define errno-box (box 0))
   (socketcan-ffi
-   (get-ffi-obj "socket" lib (_fun #:save-errno errno-box _int _int _int -> _int))
-   (get-ffi-obj "ioctl" lib (_fun #:save-errno errno-box _int _uint _pointer -> _int))
-   (get-ffi-obj "bind" lib (_fun #:save-errno errno-box _int _pointer _int -> _int))
-   (get-ffi-obj "send" lib (_fun #:save-errno errno-box _int _bytes _int _int -> _int))
-   (get-ffi-obj "recv" lib (_fun #:save-errno errno-box _int _bytes _int _int -> _int))
-   (get-ffi-obj "close" lib (_fun #:save-errno errno-box _int -> _int))
+   (get-ffi-obj "socket" lib (_fun #:save-errno 'posix _int _int _int -> _int))
+   (get-ffi-obj "ioctl" lib (_fun #:save-errno 'posix _int _uint _pointer -> _int))
+   (get-ffi-obj "bind" lib (_fun #:save-errno 'posix _int _pointer _int -> _int))
+   (get-ffi-obj "send" lib (_fun #:save-errno 'posix _int _bytes _int _int -> _int))
+   (get-ffi-obj "recv" lib (_fun #:save-errno 'posix _int _bytes _int _int -> _int))
+   (get-ffi-obj "close" lib (_fun #:save-errno 'posix _int -> _int))
    (get-ffi-obj "setsockopt" lib
-                (_fun #:save-errno errno-box _int _int _int _pointer _int -> _int))
-   errno-box))
+                (_fun #:save-errno 'posix _int _int _int _pointer _int -> _int))
+   (get-ffi-obj "strerror" lib (_fun _int -> _string/latin-1))))
 
 ;; ----------------------------------------------------------------------------
 ;; Lifecycle
