@@ -40,6 +40,9 @@
     (and (directory-exists? dir) (path->string dir))))
 
 (define-rpc (bench-status : String)
+  (domain:bench-status))
+
+(define (domain:bench-status)
   (jsexpr->string
    (hasheq 'product "FlashPilot"
            'version "0.2.0"
@@ -51,6 +54,9 @@
 
 ;; Readiness: the plan-less preflight — transports configured, ECU alive.
 (define-rpc (bench-validate : String)
+  (domain:bench-validate))
+
+(define (domain:bench-validate)
   (define probe (sim-channel-request sim-channel (uds-read-dtcs #xFF) 1000 5000))
   (jsexpr->string
    (hasheq 'ok (uds-request-result-ok probe)
@@ -145,6 +151,9 @@
           'expectedIdentity (identity-json (uds-flash-plan-expected-identity plan*))))
 
 (define-rpc (verify-plan [planPath String] : String)
+  (domain:verify-plan planPath))
+
+(define (domain:verify-plan planPath)
   (with-handlers ([exn:verify-abort?
                    (lambda (e)
                      (jsexpr->string
@@ -204,6 +213,9 @@
           'error message))
 
 (define-rpc (flash-plan [planPath String] : String)
+  (domain:flash-plan planPath))
+
+(define (domain:flash-plan planPath)
   (with-handlers
       ([exn:verify-abort?
         (lambda (e)
@@ -284,6 +296,9 @@
   (jsexpr->string (flash-report->jsexpr report-ctx hardening plan* result)))
 
 (define-rpc (flash-plan-remote [planPath String] [connection String] : String)
+  (domain:flash-plan-remote planPath connection))
+
+(define (domain:flash-plan-remote planPath connection)
   (with-handlers
       ([exn:verify-abort?
         (lambda (e)
@@ -315,6 +330,9 @@
     (flash-plan-remote-result planPath connection)))
 
 (define-rpc (dtc-read : String)
+  (domain:dtc-read))
+
+(define (domain:dtc-read)
   (define result (sim-channel-request sim-channel (uds-read-dtcs #xFF) 1000 5000))
   (if (uds-request-result-positive result)
       (jsexpr->string (hasheq 'ok #t
