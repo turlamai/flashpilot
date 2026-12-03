@@ -5,7 +5,7 @@
 ;; over the flashing engine, plans, readiness and evidence.
 
 (require
-         rivet/resources
+         racket/runtime-path
          json
          racket/file
          racket/format
@@ -22,7 +22,7 @@
          flashpilot/diagnostics/flash/validation
          flashpilot/diagnostics/uds/protocol)
 
-(provide current-domain-event-sink domain:bench-status
+(provide current-domain-event-sink current-fixtures-directory domain:bench-status
          domain:bench-validate
          domain:verify-plan
          domain:flash-plan
@@ -41,10 +41,18 @@
 ;; is the honest target label the native shells must render; `fixtures`
 ;; points at the simulator plans shipped inside the package (null when
 ;; running outside a packaged or staged app layout).
+(define-runtime-path source-fixtures "../examples")
+
+;; The host supplies its packaged resource resolver. The domain never
+;; imports a desktop transport and source checkouts work without one.
+(define current-fixtures-directory
+  (make-parameter (lambda () source-fixtures)))
+
 (define (bundled-fixtures-dir)
   (with-handlers ([exn:fail? (lambda (_) #f)])
-    (define dir (resource-path "examples"))
-    (and (directory-exists? dir) (path->string dir))))
+    (define dir ((current-fixtures-directory)))
+    (and (path-string? dir) (directory-exists? dir)
+         (path->string (if (path? dir) dir (string->path dir))))))
 
 (define (domain:bench-status)
   (jsexpr->string
