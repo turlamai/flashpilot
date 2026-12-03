@@ -44,6 +44,12 @@ jobs:
         run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3'
       - name: Compile Rivet backend
         run: raco make app/backend.rkt
+      - name: Install Glaze for replacement host
+        shell: bash
+        run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#680ba4dd8ebe453c6852c7138505b747659f0146'
+      - name: Compile replacement Glaze host
+        shell: bash
+        run: raco make host/main.rkt
       - name: Compile CLI
         run: raco make app/cli.rkt
       - name: Compile MCP server
