@@ -6,7 +6,8 @@
 (module+ test
   (define status (string->jsexpr (domain:bench-status)))
   (check-equal? (hash-ref status 'mode) "simulator")
-  (check-equal? (hash-ref status 'fixtures) (path->string examples))
+  (check-equal? (simplify-path (string->path (hash-ref status 'fixtures)) #f)
+                (simplify-path examples #f))
   (check-true (hash-ref status 'ready))
   (parameterize ([current-fixtures-directory (lambda () #f)])
     (check-equal? (hash-ref (string->jsexpr (domain:bench-status)) 'fixtures)
