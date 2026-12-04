@@ -109,6 +109,7 @@
         </section>
 
         <!-- Why -->
+        <section class="kit-section kit-section--alt" id="workflow"><div class="kit-container kit-story"><div><span class="kit-kicker" data-i18n="story.kicker">工程闭环</span><h2 class="kit-h2" data-i18n="story.title">先验证计划，再接触真实设备。</h2><p class="kit-lead" data-i18n="story.lead">将镜像和刷写约束写入计划，在模拟台架检查流程；真实 ECU 仅在目标、适配器、电源与恢复方案均已资格确认后使用。</p></div><dl class="kit-facts"><div><dt data-i18n="story.plan">计划</dt><dd data-i18n="story.plan.body">核对目标身份、镜像、地址范围与指纹。</dd></div><div><dt data-i18n="story.sim">模拟</dt><dd data-i18n="story.sim.body">先运行硬件无关的示例流程，检查审计报告。</dd></div><div><dt data-i18n="story.evidence">证据与恢复</dt><dd data-i18n="story.evidence.body">区分模拟与真实台架结果；失败后保留报告并按已验证规程恢复。</dd></div></dl></div></section>
         <section id="why" class="kit-section">
             <div class="kit-container">
                 <span class="kit-kicker" data-i18n="why.kicker">动机</span>
@@ -355,7 +356,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
             </div>
             <div class="kit-footer-bottom">
                 <span data-i18n="footer.copyright">© 2026 TurLamAI · AGPL-3.0 · 工程证据优先。</span>
-                <span class="kit-mono">site-kit v1.0.3</span>
+                <span class="kit-mono">site-kit v1.1.0</span>
             </div>
         </div>
     </footer>
@@ -468,7 +469,16 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "footer.issues": "反馈",
     "footer.releases": "发布与更新",
     "footer.license": "AGPL-3.0",
-    "footer.copyright": "© 2026 TurLamAI · AGPL-3.0 · 工程证据优先。"
+    "footer.copyright": "© 2026 TurLamAI · AGPL-3.0 · 工程证据优先。",
+    "story.kicker": "工程闭环",
+    "story.title": "先验证计划，再接触真实设备。",
+    "story.lead": "将镜像和刷写约束写入计划，在模拟台架检查流程；真实 ECU 仅在目标、适配器、电源与恢复方案均已资格确认后使用。",
+    "story.plan": "计划",
+    "story.plan.body": "核对目标身份、镜像、地址范围与指纹。",
+    "story.sim": "模拟",
+    "story.sim.body": "先运行硬件无关的示例流程，检查审计报告。",
+    "story.evidence": "证据与恢复",
+    "story.evidence.body": "区分模拟与真实台架结果；失败后保留报告并按已验证规程恢复。"
   },
   "en": {
     "nav.why": "Why",
@@ -566,7 +576,16 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "footer.issues": "Feedback",
     "footer.releases": "Releases",
     "footer.license": "AGPL-3.0",
-    "footer.copyright": "© 2026 TurLamAI · AGPL-3.0 · Engineering evidence first."
+    "footer.copyright": "© 2026 TurLamAI · AGPL-3.0 · Engineering evidence first.",
+    "story.kicker": "Engineering workflow",
+    "story.title": "Validate the plan before touching real hardware.",
+    "story.lead": "Capture image and constraints in a plan and check the flow on a simulated bench. Use physical ECUs only with a qualified target, adapter, power and recovery procedure.",
+    "story.plan": "Plan",
+    "story.plan.body": "Review target identity, image, address ranges and fingerprint.",
+    "story.sim": "Simulate",
+    "story.sim.body": "Run the hardware-free example and inspect its audit report.",
+    "story.evidence": "Evidence and recovery",
+    "story.evidence.body": "Distinguish simulated from physical bench results; preserve the report and follow qualified recovery procedures on failure."
   }
 }</script>
 
