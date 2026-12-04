@@ -83,14 +83,14 @@
         <!-- Hero -->
         <section class="kit-hero">
             <div class="kit-container">
-                <span class="kit-eyebrow" data-i18n="kicker">AGPL 引擎免费 · 无常驻进程 · 为 agent 与 CI 而生</span>
-                <h1><span data-i18n="hero-title">给 agent 一条诚实的 ECU 烧录线。</span></h1>
-                <p class="kit-lead" data-i18n="hero-lede">刷写是不可逆的硬件操作：刷错镜像、擦错目标、电流越界，任何一步都可能变砖。FlashPilot 把安全做成结构而非开关——身份门、指纹门、电源守卫三道门禁依次通过才允许动手，全程落成 flashpilot.report/v1 审计证据，失败自带恢复路径。支持边界以四级证据徽标公开标注：DoIP 已在参考 ECU 上真机验证；仿真目标永远带 ci-simulated 徽标，仿真证据永不宣称生产刷写可靠性。agent 起草计划，FlashPilot 守住闭环。</p>
+                <span class="kit-eyebrow" data-i18n="kicker">ECU 刷写工具 · UDS · CLI / MCP</span>
+                <h1><span data-i18n="hero-title">让 ECU 刷写有计划、有证据、可追溯。</span></h1>
+                <p class="kit-lead" data-i18n="hero-lede">用声明式 flash plan 描述刷写流程，在模拟 ECU 上先校验计划，再按已验证的硬件边界执行。身份、镜像指纹、电源守卫与审计报告帮助发现错误，失败后依照计划和台架规程恢复。</p>
                 <div class="kit-btn-row">
                     <div class="kit-dl">
                         <a class="kit-btn kit-btn--primary" data-kit-dl-primary href="https://github.com/turlamai/flashpilot/releases/latest">
                             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2.5v10M6 9l4 4 4-4M3.5 16.5h13"/></svg>
-                            <span class="kit-dl-label" data-i18n="dl.generic">获取 FlashPilot</span>
+                            <span class="kit-dl-label" data-i18n="dl.generic">获取工程预览 CLI</span>
                         </a>
                         <button class="kit-dl-caret" type="button" aria-haspopup="true" aria-expanded="false" aria-label="All platforms">
                             <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 5.5L7 9.5l4-4"/></svg>
@@ -99,12 +99,12 @@
                             <li><a href="https://github.com/turlamai/flashpilot/releases/latest" data-kit-dl="mac"><span class="kit-dl-os" data-i18n="dl.mac">macOS 版</span><span class="kit-dl-kind">.zip</span></a></li>
                             <li><a href="https://github.com/turlamai/flashpilot/releases/latest" data-kit-dl="win"><span class="kit-dl-os" data-i18n="dl.win">Windows 版</span><span class="kit-dl-kind">.zip</span></a></li>
                             <li><a href="https://github.com/turlamai/flashpilot/releases/latest" data-kit-dl="linux"><span class="kit-dl-os" data-i18n="dl.linux">Linux 版</span><span class="kit-dl-kind">.zip</span></a></li>
-                            <li class="kit-dl-note kit-hidden" data-kit-dl-note data-i18n="dl.note">移动端与未知平台请前往 Releases 页面选取对应安装包。</li>
+                            <li class="kit-dl-note kit-hidden" data-kit-dl-note data-i18n="dl.note">请按系统与架构选择已发布压缩包；先使用模拟 ECU。</li>
                         </ul>
                     </div>
-                    <a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/flashpilot" data-i18n="hero.source">查看源码</a>
+                    <a class="kit-btn kit-btn--secondary" href="guide.html" data-i18n="hero.source">查看使用手册</a>
                 </div>
-                <p class="hero-availability" data-i18n="hero.availability">工程预览。AGPL 引擎、CLI 与 MCP 继续按现有许可证使用；当前聚焦真实设备的刷写、失败与恢复验证，不规划收费版。</p>
+                <p class="hero-availability" data-i18n="hero.availability">免费工程预览 · 三平台 CLI 压缩包 · 实物刷写须独立验证目标、适配器与恢复流程</p>
             </div>
         </section>
 
@@ -250,12 +250,12 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
                 <div class="kit-grid kit-grid--3" style="margin-top: 44px;">
                     <div class="kit-card">
                         <h3>Windows（x64）/ Linux / macOS</h3>
-                        <p data-i18n="dl-cli">v0.2.0 已发布：五个平台架构的 CLI zip 加一份核验过的 SHA256SUMS，免装 Racket 跑通模拟 ECU 全闭环；更新为手动替换压缩包，无内置升级器。五分钟上手见手册。</p>
+                        <p data-i18n="dl-cli">v0.2.0 提供五个平台架构 ZIP 与 SHA256SUMS。先核验附件，再按手册运行模拟 ECU；更新需手动替换压缩包。</p>
                         <p class="card-cta"><a class="kit-btn kit-btn--primary" href="https://github.com/turlamai/flashpilot/releases/latest" data-i18n="dl-watch">前往 Releases →</a></p>
                     </div>
                     <div class="kit-card">
                         <h3 data-i18n="dl.host-title">原生宿主</h3>
-                        <p data-i18n="dl-host">三平台原生宿主（SwiftUI / WinUI 3 / GTK4）已在源码内交付刷写面：加载计划、校验并对仿真台架 ECU 执行刷写，三端 e2e 验收通过；宿主安装包尚未随发布交付。</p>
+                        <p data-i18n="dl-host">三平台原生宿主的刷写界面已在源码中实现；独立 GUI 安装器与当前包内宿主可用性需按发行说明及实际验收确认。</p>
                         <p class="card-cta"><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/flashpilot" data-i18n="dl-progress">了解进展 →</a></p>
                     </div>
                     <div class="kit-card">
@@ -380,16 +380,16 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "nav.download": "下载",
     "nav.guide": "手册",
     "nav.github": "GitHub",
-    "kicker": "AGPL 引擎免费 · 无常驻进程 · 为 agent 与 CI 而生",
-    "hero-title": "给 agent 一条诚实的 ECU 烧录线。",
-    "hero-lede": "刷写是不可逆的硬件操作：刷错镜像、擦错目标、电流越界，任何一步都可能变砖。FlashPilot 把安全做成结构而非开关——身份门、指纹门、电源守卫三道门禁依次通过才允许动手，全程落成 flashpilot.report/v1 审计证据，失败自带恢复路径。支持边界以四级证据徽标公开标注：DoIP 已在参考 ECU 上真机验证；仿真目标永远带 ci-simulated 徽标，仿真证据永不宣称生产刷写可靠性。agent 起草计划，FlashPilot 守住闭环。",
-    "hero.source": "查看源码",
-    "hero.availability": "工程预览。AGPL 引擎、CLI 与 MCP 继续按现有许可证使用；当前聚焦真实设备的刷写、失败与恢复验证，不规划收费版。",
+    "kicker": "ECU 刷写工具 · UDS · CLI / MCP",
+    "hero-title": "让 ECU 刷写有计划、有证据、可追溯。",
+    "hero-lede": "用声明式 flash plan 描述刷写流程，在模拟 ECU 上先校验计划，再按已验证的硬件边界执行。身份、镜像指纹、电源守卫与审计报告帮助发现错误，失败后依照计划和台架规程恢复。",
+    "hero.source": "查看使用手册",
+    "hero.availability": "免费工程预览 · 三平台 CLI 压缩包 · 实物刷写须独立验证目标、适配器与恢复流程",
     "dl.mac": "macOS 版",
     "dl.win": "Windows 版",
     "dl.linux": "Linux 版",
-    "dl.generic": "获取 FlashPilot",
-    "dl.note": "移动端与未知平台请前往 Releases 页面选取对应安装包。",
+    "dl.generic": "获取工程预览 CLI",
+    "dl.note": "请按系统与架构选择已发布压缩包；先使用模拟 ECU。",
     "why.kicker": "动机",
     "why-title": "为什么做 FlashPilot",
     "w1-title": "授权费是旧时代的税",
@@ -436,8 +436,8 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "download.kicker": "获取",
     "download-title": "下载",
     "dl.host-title": "原生宿主",
-    "dl-cli": "v0.2.0 已发布：五个平台架构的 CLI zip 加一份核验过的 SHA256SUMS，免装 Racket 跑通模拟 ECU 全闭环；更新为手动替换压缩包，无内置升级器。五分钟上手见手册。",
-    "dl-host": "三平台原生宿主（SwiftUI / WinUI 3 / GTK4）已在源码内交付刷写面：加载计划、校验并对仿真台架 ECU 执行刷写，三端 e2e 验收通过；宿主安装包尚未随发布交付。",
+    "dl-cli": "v0.2.0 提供五个平台架构 ZIP 与 SHA256SUMS。先核验附件，再按手册运行模拟 ECU；更新需手动替换压缩包。",
+    "dl-host": "三平台原生宿主的刷写界面已在源码中实现；独立 GUI 安装器与当前包内宿主可用性需按发行说明及实际验收确认。",
     "dl-watch": "前往 Releases →",
     "dl-progress": "了解进展 →",
     "dl-platforms-title": "平台",
@@ -478,16 +478,16 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "nav.download": "Download",
     "nav.guide": "Manual",
     "nav.github": "GitHub",
-    "kicker": "Free AGPL engine · no resident process · built for agents and CI",
-    "hero-title": "An honest ECU flashing line for agents.",
-    "hero-lede": "Flashing is irreversible hardware work: a wrong image, a wrong target, an out-of-band current spike — any one of them can brick an ECU. FlashPilot makes safety structure, not a switch: the identity gate, the fingerprint gate and the power guard must all pass before the engine touches anything, and every step lands in a flashpilot.report/v1 audit trail with recovery paths on failure. Support boundaries are labeled with four honest evidence levels: DoIP is verified on a real reference ECU; simulated targets always carry the ci-simulated badge, and simulated evidence never claims production flashing reliability. Agents draft the plan; FlashPilot guards the loop.",
-    "hero.source": "View source",
-    "hero.availability": "Engineering preview. The AGPL engine, CLI and MCP retain their current license; focus is real-device flashing, failure and recovery evidence, not a paid edition.",
+    "kicker": "ECU flashing tool · UDS · CLI / MCP",
+    "hero-title": "Make ECU flashing planned, evidenced and traceable.",
+    "hero-lede": "Describe the flashing workflow in a declarative flash plan, validate it against a simulated ECU first, then use qualified hardware only. Identity, image fingerprints, power guards and audit reports help detect errors; recover according to the plan and bench procedure.",
+    "hero.source": "Read the manual",
+    "hero.availability": "Free engineering preview · CLI archives for three platforms · Physical flashing requires target, adapter and recovery qualification",
     "dl.mac": "For macOS",
     "dl.win": "For Windows",
     "dl.linux": "For Linux",
-    "dl.generic": "Get FlashPilot",
-    "dl.note": "On mobile or unknown platforms, pick the right package from the Releases page.",
+    "dl.generic": "Get the engineering-preview CLI",
+    "dl.note": "Choose a published archive for your OS and architecture; start with the simulated ECU.",
     "why.kicker": "Motivation",
     "why-title": "Why FlashPilot",
     "w1-title": "Per-seat licenses are an old-era tax",
@@ -534,8 +534,8 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "download.kicker": "Get it",
     "download-title": "Download",
     "dl.host-title": "Native hosts",
-    "dl-cli": "v0.2.0 is out: five platform/arch CLI zips plus one verified SHA256SUMS; run the full simulated-ECU loop hardware-free without installing Racket. Updates are manual (replace the archive) — no in-app updater. Five-minute start in the manual.",
-    "dl-host": "The three native hosts (SwiftUI / WinUI 3 / GTK4) ship a flash surface in source: load a plan, verify it and flash the simulated bench ECU, with e2e acceptance on all three. Host installers are not published with releases yet.",
+    "dl-cli": "v0.2.0 provides five OS/architecture ZIP archives and SHA256SUMS. Verify the artifact, then follow the manual for a simulated ECU run; updates require manual archive replacement.",
+    "dl-host": "Flashing surfaces are implemented in all three native hosts in source; separate GUI installers and host availability inside the current archives require release-note and actual installation verification.",
     "dl-watch": "Get it from Releases →",
     "dl-progress": "Follow progress →",
     "dl-platforms-title": "Platforms",
