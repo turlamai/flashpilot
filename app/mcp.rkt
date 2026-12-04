@@ -6,7 +6,8 @@
 ;; One process, sequential requests, exits 0 on EOF. Nothing may be
 ;; written to stdout except protocol responses.
 
-(require json
+(require (prefix-in mcp: mcp-stdio)
+         json
          racket/file
          racket/path
          racket/port
@@ -21,7 +22,6 @@
          flashpilot/diagnostics/flash/validation
          flashpilot/diagnostics/uds/protocol)
 
-(define PROTOCOL-VERSION "2024-11-05")
 
 ;; ---- plan loading (same path the CLI uses) --------------------------------
 
@@ -160,57 +160,19 @@
      (odx-import-file path)]
     [else (error "unknown tool: ~a" name)]))
 
-;; ---- protocol loop ------------------------------------------------------------
-
-(define (handle msg)
-  (define id (hash-ref msg 'id #f))
-  (define method (hash-ref msg 'method #f))
-  (case method
-    [("initialize")
-     (hasheq 'jsonrpc "2.0" 'id id
-             'result (hasheq 'protocolVersion PROTOCOL-VERSION
-                             'capabilities (hasheq 'tools (hasheq))
-                             'serverInfo (hasheq 'name "flashpilot"
-                                                 'version "0.1.0")))]
-    [("notifications/initialized") (void)]
-    [("tools/list")
-     (hasheq 'jsonrpc "2.0" 'id id 'result (hasheq 'tools TOOL-DEFS))]
-    [("tools/call")
-     (define params (hash-ref msg 'params (hasheq)))
-     (define name (hash-ref params 'name ""))
-     (define args (hash-ref params 'arguments (hasheq)))
-     (with-handlers ([exn:fail?
-                      (lambda (e)
-                        (hasheq 'jsonrpc "2.0" 'id id
-                                'result (hasheq 'content
-                                                (list (hasheq 'type "text"
-                                                              'text (format "error: ~a"
-                                                                            (exn-message e)))))
-                                'isError #t))])
-       (define payload (call-tool name args))
-       (hasheq 'jsonrpc "2.0" 'id id
-               'result (hasheq 'content
-                               (list (hasheq 'type "text" 'text (jsexpr->string payload))))))]
-    [("ping") (hasheq 'jsonrpc "2.0" 'id id 'result (hasheq))]
-    [else
-     (if id
-         (hasheq 'jsonrpc "2.0" 'id id
-                 'error (hasheq 'code -32601 'message "method not found"))
-         (void))]))
+;; ---- shared MCP transport ---------------------------------------------------
 
 (define (serve)
-  (let loop ()
-    (define line (read-line))
-    (unless (eof-object? line)
-      (define msg
-        (with-handlers ([exn:fail? (lambda (_e) #f)])
-          (string->jsexpr line)))
-      (when (hash? msg)
-        (define response (handle msg))
-        (when (hash? response)
-          (write-json response)
-          (newline)
-          (flush-output)))
-      (loop))))
+  (mcp:serve #:name "flashpilot" #:version "0.1.0"
+             #:tools
+             (for/list ([definition (in-list TOOL-DEFS)])
+               (define name (hash-ref definition 'name))
+               (mcp:tool name
+                         (hash-ref definition 'description)
+                         (hash-ref definition 'inputSchema)
+                         (lambda (args)
+                           (hasheq 'content
+                                   (list (hasheq 'type "text"
+                                                 'text (jsexpr->string (call-tool name args))))))))))
 
 (module+ main (serve))
