@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## 长期产品契约（2026-12-05，必读）
+
+每轮开发必须先阅读 [PRODUCT-CHARTER.md](PRODUCT-CHARTER.md)：Ethernet First / Transport Agnostic / Hardware Agnostic / Agent Native / Flashing First。按其范围、优先级、执行安全和 PR 评审规则选择及验收任务；不得擅自扩张为 CANoe、开发自有硬件或启动收费业务。长期 Bootloader/OTA 方向不构成当前商业授权。改变长期原则须所有者明确批准并版本化记录。现行家族质量优先政策与具体设计/交付门禁继续有效。
+
 ## 家族设计（必读入口）
 
 - 设计/UI 任务先加载 `tlai-product`，必读 `references/policy.md` 与 `references/design-standard.md`（理念、决策规则、UI 验收）。技能缺失时读取 ZCode 真源：macOS/Linux `~/Sync/ZCode/skills/tlai-product/`；Windows `D:/ZCode/skills/tlai-product/`。无法读取须报告规范未核验，不凭记忆跳过。
