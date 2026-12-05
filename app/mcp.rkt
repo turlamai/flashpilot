@@ -41,15 +41,47 @@
 (define (load-plan-from-string text)
   (load-plan (read-flash-plan-json text)))
 
+;; Fail closed before opening a channel. Simulation is the only MCP
+;; programming mode until a target-bound approval contract is available.
+(define (selected-transport args)
+  (define transport (hash-ref args 'transport "sim"))
+  (define host (hash-ref args 'host #f))
+  (cond
+    [(equal? transport "sim")
+     (when (hash-has-key? args 'host)
+       (error 'transport "host is only valid with transport=doip"))
+     'sim]
+    [(equal? transport "doip")
+     (unless (and (string? host) (not (string-blank? host)))
+       (error 'transport "DoIP requires an explicit host"))
+     'doip]
+    [else (error 'transport "unsupported transport; expected sim or doip")]))
+
+(define (require-sim-flash! args)
+  (unless (eq? (selected-transport args) 'sim)
+    (error 'flashpilot_flash
+           "real ECU flashing via MCP is disabled until target-bound authorization is implemented; use the operator CLI")))
+
+(define (guard-raw-request! args request)
+  (when (eq? (selected-transport args) 'doip)
+    ;; Allow only a well-formed ReadDataByIdentifier request. Unknown,
+    ;; vendor-specific and state-changing services are denied by default.
+    (unless (and (list? request)
+                 (>= (length request) 3)
+                 (= (car request) #x22)
+                 (odd? (length request))
+                 (andmap byte? request))
+      (error 'flashpilot_request "real DoIP raw requests are restricted to UDS ReadDataByIdentifier (0x22)"))))
+
 (define (channel-for args)
-  (case (hash-ref args 'transport #f)
-    [("doip")
+  (case (selected-transport args)
+    [(doip)
      (make-doip-uds-channel
       (hash-ref args 'host)
       (doip-port)
       #x0E00
       #x0E10)]
-    [else (make-sim-uds-channel)]))
+    [(sim) (make-sim-uds-channel)]))
 
 (define (channel-request ch request)
   (if (sim-uds-channel? ch)
@@ -84,14 +116,13 @@
                '("plan_json")))
    (tool-def
     "flashpilot_flash"
-    "Run a declarative flash plan against a transport. Default is the built-in simulated ECU (hardware-free); pass transport=doip + host for real Ethernet ECUs. Returns the step-by-step flash result."
+    "Run a declarative flash plan against the simulated ECU only. Real ECU flashing requires an operator-controlled path until target-bound authorization is implemented."
     (schema-of (hasheq 'plan_json (str-schema "Flash plan as a JSON string")
-                       'transport (str-schema "\"doip\" for real ECUs; omit for the simulated ECU")
-                       'host (str-schema "DoIP gateway host (transport=doip only)"))
+                       'transport (hasheq 'type "string" 'enum '("sim")))
                '("plan_json")))
    (tool-def
     "flashpilot_request"
-    "Send one raw UDS request as hex bytes and get the response plus NRC name. Read-level services only unless the user explicitly authorized writes."
+    "Send one raw UDS request as hex bytes and get the response plus NRC name. On real DoIP, only well-formed ReadDataByIdentifier (0x22) requests are permitted; other services are simulator-only."
     (schema-of (hasheq 'request_hex (str-schema "UDS request bytes as hex, e.g. 22f195")
                        'transport (str-schema "\"doip\" for real ECUs; omit for the simulated ECU")
                        'host (str-schema "DoIP gateway host (transport=doip only)"))
@@ -123,6 +154,7 @@
              'segments (length (uds-flash-plan-segments plan*))
              'issues (plan-issues->json issues))]
     [("flashpilot_flash")
+     (require-sim-flash! args)
      (define plan* (load-plan-from-string (hash-ref args 'plan_json)))
      (define issues (plan-blocking-errors (plan-validation-issues plan*)))
      (unless (null? issues)
@@ -136,8 +168,9 @@
              'steps (map flash-step-summary-step (uds-flash-result-steps result))
              'error (or (uds-flash-result-error result) 'null))]
     [("flashpilot_request")
-     (define hex (hash-ref args 'request_hex))
-     (define result (channel-request (channel-for args) (hex-parse hex)))
+     (define request (hex-parse (hash-ref args 'request_hex)))
+     (guard-raw-request! args request)
+     (define result (channel-request (channel-for args) request))
      (hasheq 'ok (uds-request-result-ok result)
              'positive (uds-request-result-positive result)
              'responseHex (or (uds-request-result-response-hex result) 'null)
@@ -149,7 +182,8 @@
         (let ([t (string-trim did-text)])
           (if (string-prefix? (string-downcase t) "0x") (substring t 2) t))
         16))
-     (unless did (error "invalid DID '~a'" did-text))
+     (unless (and (exact-integer? did) (<= 0 did #xFFFF))
+       (error "invalid DID '~a'" did-text))
      (define result (channel-request (channel-for args) (uds-read-did did)))
      (hasheq 'ok (uds-request-result-ok result)
              'positive (uds-request-result-positive result)
@@ -176,3 +210,34 @@
                                                  'text (jsexpr->string (call-tool name args))))))))))
 
 (module+ main (serve))
+
+(module+ test
+  (require rackunit)
+  (define real (hasheq 'transport "doip" 'host "127.0.0.1"))
+  (check-eq? (selected-transport (hasheq)) 'sim)
+  (check-eq? (selected-transport real) 'doip)
+  (check-exn #rx"unsupported transport"
+             (lambda () (selected-transport (hasheq 'transport "DOIP"))))
+  (check-exn #rx"explicit host"
+             (lambda () (selected-transport (hasheq 'transport "doip"))))
+  (check-exn #rx"host is only valid"
+             (lambda () (selected-transport (hasheq 'host "127.0.0.1"))))
+  ;; No sockets or external ECU are used by these negative tests.
+  (check-exn #rx"real ECU flashing via MCP is disabled"
+             (lambda () (call-tool "flashpilot_flash" real)))
+  (check-not-exn (lambda () (guard-raw-request! real '(#x22 #xF1 #x95))))
+  (for ([request (in-list '((#x14 #xFF #xFF #xFF)
+                            (#x2E #xF1 #x95 0)
+                            (#x31 1 0 0)
+                            (#x11 1)
+                            (#x27 1)
+                            (#x22 #xF1)
+                            (#x22 #xF1 #x95 0)
+                            ()))])
+    (check-exn #rx"restricted"
+               (lambda () (guard-raw-request! real request))))
+  (check-exn #rx"restricted"
+             (lambda () (call-tool "flashpilot_request"
+                                   (hash-set real 'request_hex "3101ff00"))))
+  (check-not-exn
+   (lambda () (guard-raw-request! (hasheq) '(#x31 1 0 0)))))
