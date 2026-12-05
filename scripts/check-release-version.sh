@@ -41,9 +41,9 @@ grep -q "(version . \"${version}\")" rivet.rktd \
   || fail "rivet.rktd version is not ${version}"
 grep -q "(define version \"${version}\")" racket/info.rkt \
   || fail "racket/info.rkt version is not ${version}"
-grep -q "'version \"${version}\"" app/backend.rkt \
-  || fail "app/backend.rkt bench-status version is not ${version}"
+grep -q "'version \"${version}\"" app/domain.rkt \
+  || fail "app/domain.rkt bench-status version is not ${version}"
 grep -q "(define cli-version \"${version}\")" app/cli.rkt \
   || fail "app/cli.rkt cli-version is not ${version}"
 
-echo "OK: VERSION, CHANGELOG, rivet.rktd, racket/info.rkt, app/backend.rkt and app/cli.rkt all agree on ${version}"
+echo "OK: VERSION, CHANGELOG, rivet.rktd, racket/info.rkt, app/domain.rkt and app/cli.rkt all agree on ${version}"

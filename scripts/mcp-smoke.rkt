@@ -23,8 +23,12 @@
   (newline stdin)
   (flush-output stdin))
 
-(send! (hasheq 'jsonrpc "2.0" 'id 1 'method "initialize" 'params (hasheq)))
+(send! (hasheq 'jsonrpc "2.0" 'id 1 'method "initialize"
+               'params (hasheq 'protocolVersion "2024-11-05"
+                               'capabilities (hasheq)
+                               'clientInfo (hasheq 'name "flashpilot-smoke" 'version "1"))))
 (define init-line (read-line stdout))
+(send! (hasheq 'jsonrpc "2.0" 'method "notifications/initialized"))
 (send! (hasheq 'jsonrpc "2.0" 'id 2 'method "tools/call"
                'params (hasheq 'name "flashpilot_flash"
                                'arguments (hasheq 'plan_json plan-json))))

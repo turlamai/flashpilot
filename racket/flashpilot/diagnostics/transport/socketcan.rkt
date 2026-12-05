@@ -23,6 +23,11 @@
 
 (define pf-can 29)
 (define sock-raw 3)
+;; CAN_RAW protocol number: Linux 7.0 changed it from 0 to 1
+;; (uapi/linux/can.h; SOL_CAN_RAW stays 101 either way), so the number
+;; is resolved at runtime by probing one throwaway socket per
+;; candidate --- see resolve-can-raw-proto!.
+(define can-raw-proto-box (box #f))
 (define can-frame-size 16)
 (define canfd-frame-size 72)
 (define can-fd-max-data 64)
@@ -31,7 +36,7 @@
 (define siocgifindex #x8933)
 (define sol-socket 1)
 (define so-rcvtimeo 20)
-(define sol-can-raw 1)
+(define sol-can-raw 101)
 (define can-raw-fd-frames 5)
 
 ;; ----------------------------------------------------------------------------
@@ -139,7 +144,7 @@
 ;; libc bindings (lazy, cached; errno is read right after a failing call)
 ;; ----------------------------------------------------------------------------
 
-(struct socketcan-ffi (socket ioctl bind send recv close setsockopt errno-box))
+(struct socketcan-ffi (socket ioctl bind send recv close setsockopt strerror))
 
 (define ffi-box (box #f))
 
@@ -150,23 +155,43 @@
         f)))
 
 ;; errno captured by the immediately preceding foreign call.
+;; #:save-errno 'posix + (saved-errno) is the portable form: the box
+;; variant is rejected by make-ffi-call on every Racket this app runs,
+;; which crashed the first bus open on Linux.
 (define (last-errno-text ffi)
   (with-handlers ([exn:fail? (lambda (_) "unknown errno")])
-    (format "errno ~a" (lookup-errno (unbox (socketcan-ffi-errno-box ffi))))))
+    (format "errno ~a (~a)" (saved-errno)
+            ((socketcan-ffi-strerror ffi) (saved-errno)))))
 
 (define (load-socketcan-ffi!)
   (define lib (ffi-lib "libc.so.6"))
-  (define errno-box (box 0))
   (socketcan-ffi
-   (get-ffi-obj "socket" lib (_fun #:save-errno errno-box _int _int _int -> _int))
-   (get-ffi-obj "ioctl" lib (_fun #:save-errno errno-box _int _uint _pointer -> _int))
-   (get-ffi-obj "bind" lib (_fun #:save-errno errno-box _int _pointer _int -> _int))
-   (get-ffi-obj "send" lib (_fun #:save-errno errno-box _int _bytes _int _int -> _int))
-   (get-ffi-obj "recv" lib (_fun #:save-errno errno-box _int _bytes _int _int -> _int))
-   (get-ffi-obj "close" lib (_fun #:save-errno errno-box _int -> _int))
+   (get-ffi-obj "socket" lib (_fun #:save-errno 'posix _int _int _int -> _int))
+   (get-ffi-obj "ioctl" lib (_fun #:save-errno 'posix _int _uint _pointer -> _int))
+   (get-ffi-obj "bind" lib (_fun #:save-errno 'posix _int _pointer _int -> _int))
+   (get-ffi-obj "send" lib (_fun #:save-errno 'posix _int _bytes _int _int -> _int))
+   (get-ffi-obj "recv" lib (_fun #:save-errno 'posix _int _bytes _int _int -> _int))
+   (get-ffi-obj "close" lib (_fun #:save-errno 'posix _int -> _int))
    (get-ffi-obj "setsockopt" lib
-                (_fun #:save-errno errno-box _int _int _int _pointer _int -> _int))
-   errno-box))
+                (_fun #:save-errno 'posix _int _int _int _pointer _int -> _int))
+   (get-ffi-obj "strerror" lib (_fun _int -> _string/latin-1))))
+
+;; ----------------------------------------------------------------------------
+;; CAN_RAW protocol resolution (Linux 7.0 changed 0 -> 1)
+;; ----------------------------------------------------------------------------
+
+(define (try-can-raw-proto! ffi n)
+  (define fd ((socketcan-ffi-socket ffi) pf-can sock-raw n))
+  (and (>= fd 0)
+       (begin ((socketcan-ffi-close ffi) fd) #t)))
+
+(define (resolve-can-raw-proto! ffi)
+  (or (unbox can-raw-proto-box)
+      (let ([proto (cond [(try-can-raw-proto! ffi 1) 1]
+                         [(try-can-raw-proto! ffi 0) 0]
+                         [else #f])])
+        (when proto (set-box! can-raw-proto-box proto))
+        proto)))
 
 ;; ----------------------------------------------------------------------------
 ;; Lifecycle
@@ -178,7 +203,12 @@
    (lambda ()
      (unless (unbox (socketcan-bus-fd-box bus))
        (define ffi (socketcan-ffi*))
-       (define fd ((socketcan-ffi-socket ffi) pf-can sock-raw 0))
+       (define can-raw (resolve-can-raw-proto! ffi))
+       (unless can-raw
+         (raise (exn:fail
+                 (format "SocketCAN: this kernel does not accept AF_CAN raw sockets.")
+                 (current-continuation-marks))))
+       (define fd ((socketcan-ffi-socket ffi) pf-can sock-raw can-raw))
        (when (< fd 0)
          (raise (exn:fail (format "SocketCAN: socket() failed (~a)."
                                   (last-errno-text ffi))

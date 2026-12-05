@@ -63,9 +63,11 @@ racket app/cli.rkt odx-import oem-flash.pdx > plan.json
 racket app/cli.rkt validate plan.json
 ```
 
-Coding agents can drive the whole loop over MCP
+Coding agents can validate and simulate the whole loop over MCP
 (`racket app/mcp.rkt`): `flashpilot_validate`, `flashpilot_flash`,
 `flashpilot_request`, `flashpilot_udid`, `flashpilot_odx_import`.
+
+MCP flashing is simulator-only until target-bound authorization is implemented. Real DoIP requests are limited to ReadDataByIdentifier (0x22); use the operator CLI for real flashing. Unknown transports are rejected rather than falling back to simulation.
 
 The default transport is a built-in simulated ECU — the whole flash loop runs hardware-free (real output):
 
@@ -135,3 +137,11 @@ raco test racket/flashpilot
 ## License
 
 AGPL-3.0.
+
+### MCP from source
+
+Install the shared transport before running `app/mcp.rkt` or `scripts/mcp-smoke.rkt`. The standalone CLI archives do not include the MCP server. Clients must send a complete MCP initialize request followed by `notifications/initialized` before listing or calling tools.
+
+```sh
+raco pkg install --auto --no-docs --name mcp-stdio 'https://github.com/turlamai/mcp-stdio.git#daa11419a56ca9f8a49c6b1673306c0fe9301fdd'
+```

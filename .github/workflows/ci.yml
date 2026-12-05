@@ -40,14 +40,28 @@ jobs:
           version: '9.3'
       - name: Install package
         run: raco pkg install --auto --name flashpilot --link racket
+      - name: Compile standalone domain before installing desktop frameworks
+        run: raco make app/domain.rkt
+      - name: Standalone domain regression tests
+        run: raco test tests/standalone-domain-test.rkt
       - name: Install Rivet (pinned to the acceptance engine version)
-        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#v0.17.0'
+        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3'
       - name: Compile Rivet backend
         run: raco make app/backend.rkt
+      - name: Install Glaze for replacement host
+        shell: bash
+        run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#680ba4dd8ebe453c6852c7138505b747659f0146'
+      - name: Compile replacement Glaze host
+        shell: bash
+        run: raco make host/main.rkt
       - name: Compile CLI
         run: raco make app/cli.rkt
+      - name: Install shared MCP transport (pinned)
+        run: raco pkg install --auto --no-docs --name mcp-stdio 'https://github.com/turlamai/mcp-stdio.git#daa11419a56ca9f8a49c6b1673306c0fe9301fdd'
       - name: Compile MCP server
         run: raco make app/mcp.rkt
+      - name: Test MCP real ECU safety boundary (hardware-free)
+        run: raco test app/mcp.rkt
       - name: Test (UDS/ISO-TP/flash plans/DTC/providers)
         run: raco test racket/flashpilot
       - name: Offline signed CLI update trust tests (no release secrets)
