@@ -229,3 +229,11 @@
                                    (hash-set real 'request_hex "3101ff00"))))
   (check-not-exn
    (lambda () (guard-raw-request! (hasheq) '(#x31 1 0 0)))))
+
+(module+ test
+  (define bad-plan-args
+    (hasheq 'plan_json (jsexpr->string (hasheq 'segments (list (hasheq 'address "0x1000" 'data "AABB"))
+                  'expectedFingerprint "0000000000000000"))))
+  (check-false (hash-ref (call-tool "flashpilot_validate" bad-plan-args) 'ok))
+  (check-exn #rx"fingerprint"
+             (lambda () (call-tool "flashpilot_flash" bad-plan-args))))
