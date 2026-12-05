@@ -124,9 +124,9 @@ jobs:
           if-no-files-found: warn
 
   glaze-native:
-    name: Glaze native window and API smoke (${{ matrix.arch }}, ${{ matrix.os }})
+    name: Glaze packaged window and API smoke (${{ matrix.arch }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -152,16 +152,16 @@ jobs:
         shell: bash
         run: |
           raco pkg install --auto --name flashpilot --link racket
-          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#680ba4dd8ebe453c6852c7138505b747659f0146'
-      - name: Run real window and loopback API smoke
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+      - name: Run packaged window and loopback API smoke
         if: runner.os != 'Linux'
         shell: bash
-        run: racket host/verify.rkt
+        run: racket scripts/glaze-package-smoke.rkt
       - name: Run real window and loopback API smoke on Linux
         if: runner.os == 'Linux'
         run: |
           export WEBKIT_DISABLE_DMABUF_RENDERER=1
-          dbus-run-session -- xvfb-run -a racket host/verify.rkt
+          dbus-run-session -- xvfb-run -a racket scripts/glaze-package-smoke.rkt
       - name: Upload Glaze smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
