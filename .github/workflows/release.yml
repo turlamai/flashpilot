@@ -185,8 +185,8 @@ jobs:
           architecture: x64
           distribution: full
           variant: CS
-      - name: Install rivet for the update signer
-        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3'
+      - name: Install carrier-independent signing dependencies
+        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4'
       - name: Sign the CLI update manifest (release asset)
         env:
           UPDATE_ED25519_PRIVATE_KEY_B64: ${{ secrets.UPDATE_ED25519_PRIVATE_KEY_B64 }}
