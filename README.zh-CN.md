@@ -36,6 +36,8 @@ DoIP 已真机验证（见支持矩阵）。下一道门：硬件 LIN 适配器�
 
 ### 从源码运行 MCP
 
+在完成绑定目标的执行授权之前，MCP 刷写仅限仿真 ECU；真实 DoIP 原始请求仅允许 ReadDataByIdentifier（0x22）。真实刷写使用工程师操作的 CLI。未知传输类型会被拒绝，不会回退到仿真。
+
 运行 `app/mcp.rkt` 或 `scripts/mcp-smoke.rkt` 前，先安装固定版本的公共传输库。独立 CLI 发行压缩包不包含 MCP 服务端。客户端必须先发送完整的 MCP initialize 请求，再发送 `notifications/initialized` 通知，之后才能列举或调用工具。
 
 ```sh
