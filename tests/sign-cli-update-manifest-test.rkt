@@ -9,7 +9,7 @@
          racket/list
          racket/file
          racket/path
-         rivet/distribution
+         "../app/cli-update-manifest.rkt"
          "../scripts/sign-cli-update-manifest.rkt")
 
 (crypto-factories (list libcrypto-factory))
