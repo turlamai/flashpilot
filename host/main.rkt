@@ -12,7 +12,7 @@
          json
          "../app/domain.rkt")
 
-(provide api event-bus)
+(provide api event-bus public-dir)
 
 (define event-bus (make-event-bus))
 (define operation-lock (make-semaphore 1))
