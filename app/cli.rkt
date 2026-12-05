@@ -75,31 +75,26 @@
 ;; ----------------------------------------------------------------------------
 
 (define (make-channel args #:data-length [data-length 8])
-  ;; args->hash stores option values as strings; case datums here must be
-  ;; strings too — symbol datums silently fall through to the sim channel.
-  (case (hash-ref args 'transport #f)
-    [("lin") (make-lin-uds-channel)]
-    [("doip")
-     (define host (or (hash-ref args 'host #f)
-                      (fail "validation" "--transport doip requires --host." 2)))
-     ;; Hex-word options accept 0x-prefixed strings (addresses/IDs are
-     ;; conventionally written 0x...); plain decimals keep base 10.
-     (define (opt-number key default)
-       (define v (hash-ref args key #f))
-       (cond
-         [(not (string? v)) default]
-         [(string-prefix? (string-downcase v) "0x")
-          (or (string->number (substring v 2) 16) default)]
-         [else (or (string->number v) default)]))
-     (let ([port (opt-number 'port doip-port)]
-           [tester (opt-number 'tester #x0E00)]
-           [ecu (opt-number 'ecu #x0E10)]
-           [reconnect (opt-number 'reconnect 0)]
-           [reconnect-delay (opt-number 'reconnect-delay-ms 1000)])
-       (make-doip-uds-channel host port tester ecu
-                              #:reconnect-attempts reconnect
-                              #:reconnect-delay-ms reconnect-delay))]
-    [else (make-sim-uds-channel #:data-length data-length)]))
+  (define transport (hash-ref args 'transport "sim"))
+  (define doip-keys '(host port tester ecu reconnect reconnect-delay-ms))
+  (when (and (not (equal? transport "doip"))
+             (ormap (lambda (key) (hash-has-key? args key)) doip-keys))
+    (fail "validation" "DoIP options require --transport doip." 2))
+  (cond
+    [(equal? transport "sim") (make-sim-uds-channel #:data-length data-length)]
+    [(equal? transport "lin") (make-lin-uds-channel)]
+    [(equal? transport "doip")
+     (define host (hash-ref args 'host #f))
+     (define (opt-number key default minimum maximum)
+       (parse-doip-integer (hash-ref args key default) key minimum maximum))
+     (make-doip-uds-channel
+      host
+      (opt-number 'port doip-port 1 65535)
+      (opt-number 'tester #x0E00 0 #xFFFF)
+      (opt-number 'ecu #x0E10 0 #xFFFF)
+      #:reconnect-attempts (opt-number 'reconnect 0 0 #x7FFFFFFF)
+      #:reconnect-delay-ms (opt-number 'reconnect-delay-ms 1000 0 #x7FFFFFFF))]
+    [else (fail "validation" "Unsupported transport; expected sim, lin or doip." 2)]))
 
 (define (channel-request ch request)
   (cond
@@ -366,7 +361,6 @@
     [else
      (define command (string->symbol (string-downcase (car argv))))
      (define args (args->hash (cdr argv)))
-     (define channel #f)
      (define exit-code
        (with-handlers
            ([cli-error? cli-error-exit-code]
@@ -378,7 +372,6 @@
              (lambda (e)
                (print-result (hasheq 'ok #f 'code "flash_failed" 'error (exn-message e)))
                1)])
-         (set! channel (make-channel args))
          (case command
            [(flash) (cmd-flash args)]
            [(transports) (cmd-transports args)]
