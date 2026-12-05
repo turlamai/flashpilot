@@ -135,3 +135,11 @@ raco test racket/flashpilot
 ## License
 
 AGPL-3.0.
+
+### MCP from source
+
+Install the shared transport before running `app/mcp.rkt` or `scripts/mcp-smoke.rkt`. The standalone CLI archives do not include the MCP server. Clients must send a complete MCP initialize request followed by `notifications/initialized` before listing or calling tools.
+
+```sh
+raco pkg install --auto --no-docs --name mcp-stdio 'https://github.com/turlamai/mcp-stdio.git#daa11419a56ca9f8a49c6b1673306c0fe9301fdd'
+```
