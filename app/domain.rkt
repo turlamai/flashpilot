@@ -253,16 +253,6 @@
 ;; The connection object is one JSON string: {host, port, tester, ecu,
 ;; reconnectAttempts, reconnectDelayMs}. Same engine, same report shape,
 ;; same live plan-progress events as the embedded bench.
-(define (parse-hex-word v label default)
-  (cond
-    [(not v) default]
-    [(string? v)
-     (define n (string->number (if (string-prefix? (string-downcase v) "0x")
-                                   (substring v 2)
-                                   v) 16))
-     (or n default)]
-    [else default]))
-
 (define (flash-plan-remote-result plan-path connection)
   (define doc
     (with-handlers ([exn:fail? (lambda (e)
@@ -273,13 +263,18 @@
                                "connection must be a JSON object.")))
         parsed)))
   (define host (hash-ref doc 'host #f))
-  (unless (and (string? host) (not (string-blank? host)))
-    (raise (verify-abort "connection-invalid" "connection.host must be a non-empty string.")))
-  (define port (or (hash-ref doc 'port #f) doip-port))
-  (define tester (parse-hex-word (hash-ref doc 'tester #f) "tester" #x0E00))
-  (define ecu (parse-hex-word (hash-ref doc 'ecu #f) "ecu" #x0E10))
-  (define reconnect-attempts (or (hash-ref doc 'reconnectAttempts #f) 0))
-  (define reconnect-delay (or (hash-ref doc 'reconnectDelayMs #f) 1000))
+  (define-values (port tester ecu reconnect-attempts reconnect-delay)
+    (with-handlers ([exn:flashpilot:validation?
+                     (lambda (e) (verify-abort "connection-invalid" (exn-message e)))])
+      (define (number-field key default minimum maximum #:radix [radix 10])
+        (parse-doip-integer (hash-ref doc key default) key minimum maximum #:radix radix))
+      (define port (number-field 'port doip-port 1 65535))
+      (define tester (number-field 'tester #x0E00 0 #xFFFF #:radix 16))
+      (define ecu (number-field 'ecu #x0E10 0 #xFFFF #:radix 16))
+      (define attempts (number-field 'reconnectAttempts 0 0 #x7FFFFFFF))
+      (define delay (number-field 'reconnectDelayMs 1000 0 #x7FFFFFFF))
+      (validate-doip-target! host port tester ecu attempts delay)
+      (values port tester ecu attempts delay)))
   (define transport-label (string-append "doip " host ":" (number->string port)))
   (define-values (hardening plan*)
     (with-handlers ([exn:verify-abort? raise])
