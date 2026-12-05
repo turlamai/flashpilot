@@ -21,12 +21,13 @@
 
 This is a **non-commercial development product**. The previous 2026-10 authorization, pricing, trial, Pro and Permit/Commerce rollout decisions are canceled. Do not implement or restore checkout, activation, subscription, paid feature gates, trial expiry or update-entitlement windows. Keep source licenses, release-signature verification, privacy protections and tested data migration intact. Focus only on real product functionality, native platform parity, recovery, clear bilingual READMEs and honest website status. Read the [current family policy](https://github.com/turlamai/turlamai.github.io/blob/master/PORTFOLIO.md) before every development slice.
 
-FlashPilot——agent 原生的 ECU 烧录工具（UDS over CAN/DoIP/LIN，声明式 flash plan，确定性 JSON 与退出码），Racket 引擎 + Rivet 线原生壳。
+FlashPilot——agent 原生的 ECU 烧录工具（UDS over CAN/DoIP/LIN，声明式 flash plan，确定性 JSON 与退出码），Racket 独立引擎 + Glaze 唯一目标桌面宿主 + 独立 CLI/MCP；发行验签通过 Waybill 与 Keel。旧宿主仅在迁移验收期间保留，禁止新增旧框架功能。
 
 ## 结构
 
 - `racket/` — Racket 引擎（`racket/flashpilot` collection，flash 核心/plan 模型）
-- `app/` — 宿主入口（`backend.rkt` 引擎 RPC、`cli.rkt` 命令行）
+- `app/` — 独立业务核心 `domain.rkt`、CLI、MCP、CLI 更新签名策略；`backend.rkt` 为待删除的旧适配层
+- `host/` — Glaze 桌面入口、Web 资源、真实窗口与打包仿真验收
 - `macos-host/`、`windows/`、`linux/` — Rivet 三宿主腿（对应平台机器独占开发，验证跨腿走 CI）
 - `site/` + `docs/` — 产品站（GitHub Pages）与用户手册
 - `examples/` — flash plan 示例；`assets/`、`dist/`、`packaging` 产物相关
@@ -52,8 +53,8 @@ raco rivet acceptance
 
 ## 仓库特定规矩
 
-- rivet 以固定提交消费，禁止漂移到 tag/main；升级 pin 须同时更新 CI、验收和本文件，并通过三平台打包交互。
-- 不得以 Racket/CLI 测试替代 GUI 交付证明；Windows、macOS、Linux 宿主都必须由 `raco rivet acceptance` 实际构建、打包并操作。
+- Glaze 固定消费 `47bd2f09f5e21a1e9cfb34572f4d897f5a142944`（0.20.0），Waybill 固定消费 `9aee43188f6a6e3e2178e728d69cbf51aeb0dad4`。禁止漂移到 main；升级 pin 同步 CI、验收与发行。旧宿主 pin 只允许迁移验收使用，验收完成即删除。
+- 不得以 Racket/CLI 测试替代 GUI 交付证明。`racket scripts/glaze-package-smoke.rkt` 构建实际 Glaze 分发包，在独立空目录启动并验证 12 项仿真/API 与原生窗口证据。该 smoke 不等于完整用户交互、安装/更新或 HIL 验收；完整替代前保留既有验收门禁。
 - 站点 `site/` 为生成+手维护混合，改 guide 先改 `docs/` 再按 pages.yml 流程同步。
 
 ## 组合定位（Portfolio placement）
