@@ -28,7 +28,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Release version gate (VERSION == CHANGELOG == rivet.rktd == info.rkt == backend == CLI)
+      - name: Release version and carrier-neutral build gate
         shell: bash
         run: bash scripts/check-release-version.sh
       - name: Setup Racket
