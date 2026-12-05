@@ -84,9 +84,10 @@
     [(sim) (make-sim-uds-channel)]))
 
 (define (channel-request ch request)
-  (if (sim-uds-channel? ch)
-      (sim-channel-request ch request 1000 5000)
-      (can-uds-channel-request ch request 1000 5000)))
+  (cond
+    [(sim-uds-channel? ch) (sim-channel-request ch request 1000 5000)]
+    [(doip-uds-channel? ch) (doip-uds-channel-request ch request 1000 5000)]
+    [else (can-uds-channel-request ch request 1000 5000)]))
 
 (define (channel-flash ch plan)
   (if (sim-uds-channel? ch)
