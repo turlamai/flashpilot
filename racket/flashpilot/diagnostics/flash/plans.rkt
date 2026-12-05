@@ -32,7 +32,8 @@
          identity-json
          parse-chunk-split-offsets
          read-flash-plan-json
-         read-segment-file)
+         read-segment-file
+         resolve-plan-segments)
 
 (struct uds-flash-plan
         (segments max-block-payload
@@ -467,3 +468,18 @@
   (unless (file-exists? path)
     (raise-validation (format "Flash plan segment file not found: ~a" path)))
   (file->bytes path))
+
+;; Resolve file-backed segments exactly once against the caller's explicit
+;; base directory. Preserve all plan metadata and the original file reference.
+(define (resolve-plan-segments hardening base-directory)
+  (define plan (uds-flash-hardening-plan hardening))
+  (struct-copy uds-flash-plan plan
+               [segments
+                (for/list ([seg (in-list (uds-flash-plan-segments plan))])
+                  (if (pair? (uds-flash-segment-data seg))
+                      seg
+                      (struct-copy uds-flash-segment seg
+                                   [data (bytes->list
+                                          (read-segment-file
+                                           (uds-flash-segment-file seg)
+                                           base-directory))])))]))
