@@ -24,7 +24,12 @@
                                      (if body '("Content-Type: application/json") '()))
                    #:data (and body (jsexpr->bytes body))))
   (dynamic-wind void
-                (lambda () (values status (read-json in)))
+                (lambda ()
+                  ;; Missing routes may return a plain-text 404, not JSON.
+                  ;; The security-negative checks assert the status alone.
+                  (values status (if (regexp-match? #rx#" 200 " status)
+                                     (read-json in)
+                                     #f)))
                 (lambda () (close-input-port in))))
 (define (ok-status? status) (regexp-match? #rx#" 200 " status))
 (define (check-route port token path body name pred)
