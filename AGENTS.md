@@ -2,7 +2,7 @@
 
 ## 长期产品契约（2026-12-05，必读）
 
-每轮开发必须先阅读 [PRODUCT-CHARTER.md](PRODUCT-CHARTER.md)：Ethernet First / Transport Agnostic / Hardware Agnostic / Agent Native / Flashing First。按其范围、优先级、执行安全和 PR 评审规则选择及验收任务；不得擅自扩张为 CANoe、开发自有硬件或启动收费业务。长期 Bootloader/OTA 方向不构成当前商业授权。改变长期原则须所有者明确批准并版本化记录。现行家族质量优先政策与具体设计/交付门禁继续有效。
+每轮开发必须先阅读 [PRODUCT-CHARTER.md](PRODUCT-CHARTER.md)：Ethernet First / Transport Agnostic / Hardware Agnostic / Agent Native / Flashing First。按其范围、优先级、执行安全和 PR 评审规则选择及验收任务；不得擅自扩张为 CANoe、开发自有硬件或启动收费业务。Bootloader/OTA 仅保留长期技术协同方向。功能成熟前禁止讨论、设计或实施商业模式、定价、收费、付费版本、商业授权、支付、订阅、试用或付费门禁，不为其预留架构或开发任务；成熟后须由所有者另行提出才重新评估。真实 ECU 的安全授权、源码许可与发布验签不受影响。改变长期原则须所有者明确批准并版本化记录。现行家族质量优先政策与具体设计/交付门禁继续有效。
 
 ## 家族设计（必读入口）
 
