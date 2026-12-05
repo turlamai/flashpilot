@@ -122,3 +122,51 @@ jobs:
           name: flashpilot-acceptance-linux
           path: .rivet/acceptance
           if-no-files-found: warn
+
+  glaze-native:
+    name: Glaze native window and API smoke (${{ matrix.arch }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64 }
+          - { os: macos-15, arch: arm64 }
+          - { os: macos-15-intel, arch: x64 }
+          - { os: ubuntu-24.04, arch: x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: ${{ matrix.arch }}
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install Linux native WebView runtime
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-1 xvfb dbus-x11 xauth
+      - name: Install engine and pinned Glaze
+        shell: bash
+        run: |
+          raco pkg install --auto --name flashpilot --link racket
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#680ba4dd8ebe453c6852c7138505b747659f0146'
+      - name: Run real window and loopback API smoke
+        if: runner.os != 'Linux'
+        shell: bash
+        run: racket host/verify.rkt
+      - name: Run real window and loopback API smoke on Linux
+        if: runner.os == 'Linux'
+        run: |
+          export WEBKIT_DISABLE_DMABUF_RENDERER=1
+          dbus-run-session -- xvfb-run -a racket host/verify.rkt
+      - name: Upload Glaze smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flashpilot-glaze-smoke-${{ matrix.os }}-${{ matrix.arch }}
+          path: .glaze/acceptance/
+          if-no-files-found: warn
+          include-hidden-files: true
