@@ -3,10 +3,13 @@
 ;; traffic; no external network, physical ECU or user files.
 (require glaze/app glaze/webview
          net/http-client net/url json racket/file racket/port racket/runtime-path
-         rackunit "main.rkt")
+         racket/path)
 
-(define-runtime-path evidence-dir "../.glaze/acceptance")
-(define-runtime-path examples "../examples")
+(provide verify-host!)
+
+(define (verify-host! api event-bus public-dir examples evidence-dir)
+(unless (complete-path? evidence-dir)
+  (raise-argument-error 'verify-host! "absolute output directory" evidence-dir))
 (make-directory* evidence-dir)
 (define report-path (build-path evidence-dir "native-report.json"))
 (define screenshot-path (build-path evidence-dir "bench.png"))
@@ -94,9 +97,9 @@
                (lambda () (webview-close wv))))))
 (void (stop))
 (call-with-output-file report-path #:exists 'truncate/replace
-  (lambda (out) (write-json (hasheq 'scope "native-window-and-loopback-api-smoke"
+  (lambda (out) (write-json (hasheq 'scope "desktop-executable-window-and-loopback-api-smoke"
                                     'hardware "simulator-only"
                                     'checks (reverse checks)) out)))
 (unless (and (= (length checks) 12)
              (andmap (lambda (c) (hash-ref c 'passed)) checks))
-  (error 'verify "Glaze native window / API smoke failed"))
+  (error 'verify "Glaze native window / API smoke failed")))
