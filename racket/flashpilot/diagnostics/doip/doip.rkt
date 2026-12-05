@@ -198,44 +198,49 @@
   (semaphore-wait/enable-break (doip-client-mutex c))
   (dynamic-wind void proc (lambda () (semaphore-post (doip-client-mutex c)))))
 
+;; Close acquired ports even when routing activation did not complete.
+;; Caller holds the client mutex.
+(define (close-client-ports! c)
+  (define in (unbox (doip-client-in-box c)))
+  (define out (unbox (doip-client-out-box c)))
+  (when in
+    (with-handlers ([exn:fail? void]) (close-input-port in)))
+  (when out
+    (with-handlers ([exn:fail? void]) (close-output-port out)))
+  (set-box! (doip-client-in-box c) #f)
+  (set-box! (doip-client-out-box c) #f)
+  (set-box! (doip-client-reader-box c) #f)
+  (set-box! (doip-client-connected-box c) #f))
+
 ;; Connects TCP, then performs the routing activation handshake.
 (define (doip-client-connect! c host [port doip-port] #:cancel [cancel #f])
   (with-client-mutex
    c
    (lambda ()
      (unless (unbox (doip-client-connected-box c))
-       (define-values (in out)
-         (tcp-connect host port))
-       (set-box! (doip-client-in-box c) in)
-       (set-box! (doip-client-out-box c) out)
-       (set-box! (doip-client-reader-box c) (make-frame-reader in))
-       (write-frame! out (make-doip-frame-routing-activation-request
-                          (doip-client-tester-address c)) cancel)
-       (define response ((unbox (doip-client-reader-box c)) cancel))
-       (unless (= (doip-frame-type response) pt-routing-activation-response)
-         (doip-error
-          (format "Unexpected routing activation response type ~a." (doip-frame-type response))))
-       (define code (list-ref (doip-frame-payload response) 4))
-       (unless (memq code (list routing-accepted routing-confirmed routing-already-active))
-         (doip-error
-          (format "Routing activation denied (code 0x~a)."
-                  (~r code #:base 16 #:min-width 2 #:pad-string "0"))))
-       (set-box! (doip-client-connected-box c) #t)))))
+       (with-handlers ([exn? (lambda (e) (close-client-ports! c) (raise e))])
+         (define-values (in out) (tcp-connect host port))
+         (set-box! (doip-client-in-box c) in)
+         (set-box! (doip-client-out-box c) out)
+         (set-box! (doip-client-reader-box c) (make-frame-reader in))
+         (write-frame! out (make-doip-frame-routing-activation-request
+                            (doip-client-tester-address c)) cancel)
+         (define response ((unbox (doip-client-reader-box c)) cancel))
+         (unless (= (doip-frame-type response) pt-routing-activation-response)
+           (doip-error
+            (format "Unexpected routing activation response type ~a." (doip-frame-type response))))
+         (unless (>= (length (doip-frame-payload response)) 5)
+           (doip-error "Malformed routing activation response."))
+         (define code (list-ref (doip-frame-payload response) 4))
+         (unless (memq code (list routing-accepted routing-confirmed routing-already-active))
+           (doip-error
+            (format "Routing activation denied (code 0x~a)."
+                    (~r code #:base 16 #:min-width 2 #:pad-string "0"))))
+         (set-box! (doip-client-connected-box c) #t))))))
 
-;; Disconnects and forgets the link; safe to call on a half-dead client.
+;; Disconnects and forgets the link, including partially opened clients.
 (define (doip-client-disconnect! c)
-  (with-client-mutex
-   c
-   (lambda ()
-     (when (unbox (doip-client-connected-box c))
-       (with-handlers ([exn:fail? (lambda (_) (void))])
-         (close-input-port (unbox (doip-client-in-box c))))
-       (with-handlers ([exn:fail? (lambda (_) (void))])
-         (close-output-port (unbox (doip-client-out-box c)))))
-     (set-box! (doip-client-in-box c) #f)
-     (set-box! (doip-client-out-box c) #f)
-     (set-box! (doip-client-reader-box c) #f)
-     (set-box! (doip-client-connected-box c) #f))))
+  (with-client-mutex c (lambda () (close-client-ports! c))))
 
 (define (doip-client-connected? c)
   (unbox (doip-client-connected-box c)))
@@ -544,7 +549,7 @@
   ;; raises.
   (and (doip-connection-error? e)
        (not (zero? (doip-uds-channel-reconnect-attempts c)))
-       (let retry ([round 0])
+       (let retry ([round 1])
          (set-box! (doip-uds-channel-reconnect-count-box c)
                    (add1 (unbox (doip-uds-channel-reconnect-count-box c))))
          (doip-channel-disconnect! c)
@@ -556,34 +561,55 @@
              ([exn:fail?
                (lambda (err)
                  (cond
-                   [(< round (max 1 attempts)) (retry (add1 round))]
+                   [(and (< round attempts) (doip-connection-error? err))
+                    (retry (add1 round))]
                    [else (raise err)]))])
            (open-doip-channel! c)
            #t))))
 
-;; Runs thunk with the channel's current client; on a connection-class
-;; error, retries after a bounded disconnect / reconnect / routing
-;; activation cycle. UDS-level failures pass straight through — the
-;; recovery policy owns those, not the transport.
-(define (with-doip-client c proc)
+;; A connection attempt and a UDS operation have different retry
+;; boundaries. Once proc starts, bytes may have reached the ECU even if
+;; the local write/flush failed. Only explicitly replay-safe reads may
+;; repeat that operation; all programming traffic fails closed.
+;; The optional callbacks are internal fault-injection seams.
+(define (with-doip-client c proc
+                          #:replay-safe? [replay-safe? #f]
+                          #:open [open! open-doip-channel!]
+                          #:disconnect [disconnect! doip-channel-disconnect!])
   (define attempts (doip-uds-channel-reconnect-attempts c))
   (define delay-ms (doip-uds-channel-reconnect-delay-ms c))
   (let loop ([round 0])
+    (define started? #f)
     (with-handlers
         ([exn:fail?
           (lambda (e)
             (cond
-              [(and (< round attempts) (doip-connection-error? e))
-               (set-box! (doip-uds-channel-reconnect-count-box c)
-                         (add1 (unbox (doip-uds-channel-reconnect-count-box c))))
-               (doip-channel-disconnect! c)
-               (when (> delay-ms 0)
-                 (sleep (/ delay-ms 1000.0)))
-               (loop (add1 round))]
+              [(doip-connection-error? e)
+               (disconnect! c)
+               (if (and (< round attempts) (or (not started?) replay-safe?))
+                   (begin
+                     (set-box! (doip-uds-channel-reconnect-count-box c)
+                               (add1 (unbox (doip-uds-channel-reconnect-count-box c))))
+                     (when (> delay-ms 0) (sleep (/ delay-ms 1000.0)))
+                     (loop (add1 round)))
+                   (if (and started? (not replay-safe?))
+                       (doip-error
+                        (format "DoIP request outcome unknown; automatic replay refused: ~a" (exn-message e)))
+                       (raise e)))]
               [else (raise e)]))])
-      (open-doip-channel! c)
+      (open! c)
       (define client (unbox (doip-uds-channel-client-box c)))
+      (set! started? #t)
       (proc client))))
+
+;; Narrow allowlist: read-only, well-formed ReadDataByIdentifier.
+;; No OEM routine, reset, security access or transfer is replay-safe.
+(define (doip-replay-safe-request? request)
+  (and (list? request)
+       (>= (length request) 3)
+       (= (car request) #x22)
+       (odd? (length request))
+       (andmap byte? request)))
 
 (define (hex-up* n width)
   (string-upcase (~r n #:base 16 #:min-width width #:pad-string "0")))
@@ -627,7 +653,8 @@
                     (lambda (req cancel) (doip-client-send-request! client req #:cancel cancel))
                     (lambda (cancel poll) (doip-client-receive-response! client #:cancel cancel)))
                    request
-                   #:timing (uds-timing p2-ms p2-star-ms)))))
+                   #:timing (uds-timing p2-ms p2-star-ms)))
+       #:replay-safe? (doip-replay-safe-request? request)))
     (if (uds-response-positive response)
         (uds-request-result #t #t hex (bytes->hex (uds-response-payload response)) #f #f)
         (uds-request-result #t #f hex #f (nrc-name (uds-response-nrc response)) #f))))
@@ -640,8 +667,9 @@
                   [doip-connection-error?
                    (lambda (e)
                      (uds-flash-result #f 0 0 0 '() (exn-message e)))])
-    ;; The send side retries on connection-class errors (nothing was on
-    ;; the wire). The receive side never auto-retries — a fresh link has
+    ;; Retry connection setup only, never a programming send once it
+    ;; starts: delivery may be ambiguous even if write/flush raises.
+    ;; The receive side never auto-retries — a fresh link has
     ;; no pending response, so a blind re-read would hang; instead the
     ;; engine's post-reset gate revives the link through the revive
     ;; callback below and keeps polling within its own deadline.
@@ -677,3 +705,64 @@
      (define m (regexp-match #rx"^0x([0-9a-fA-F]+)$" v))
      (and m (string->number (second m) 16))]
     [else #f]))
+
+(module+ test
+  (require rackunit)
+  (define (test-channel)
+    (make-doip-uds-channel "127.0.0.1" 13400 #x0E00 #x0E10
+                           #:reconnect-attempts 2 #:reconnect-delay-ms 0))
+  (define (fake-drop) (doip-error "DoIP connection closed by peer."))
+  (define (fake-open c)
+    (set-box! (doip-uds-channel-client-box c) 'fake-client))
+  (define (fake-close c)
+    (set-box! (doip-uds-channel-client-box c) #f))
+  (test-case "ambiguous programming send never replays"
+    (define c (test-channel))
+    (define sends 0)
+    (check-exn #rx"outcome unknown"
+               (lambda ()
+                 (with-doip-client c
+                   (lambda (_) (set! sends (add1 sends)) (fake-drop))
+                   #:open fake-open #:disconnect fake-close)))
+    (check-equal? sends 1)
+    (check-equal? (doip-uds-channel-reconnect-count c) 0)
+    (check-false (unbox (doip-uds-channel-client-box c))))
+  (test-case "connection setup can retry before the request begins"
+    (define c (test-channel))
+    (define opens 0)
+    (define sends 0)
+    (check-equal?
+     (with-doip-client c
+       (lambda (_) (set! sends (add1 sends)) 'ok)
+       #:open (lambda (channel)
+                (set! opens (add1 opens))
+                (if (= opens 1) (fake-drop) (fake-open channel)))
+       #:disconnect fake-close)
+     'ok)
+    (check-equal? opens 2)
+    (check-equal? sends 1))
+  (test-case "read-only retry is bounded"
+    (define c (test-channel))
+    (define reads 0)
+    (check-exn #rx"closed by peer"
+               (lambda ()
+                 (with-doip-client c
+                   (lambda (_) (set! reads (add1 reads)) (fake-drop))
+                   #:replay-safe? #t #:open fake-open #:disconnect fake-close)))
+    (check-equal? reads 3)
+    (check-equal? (doip-uds-channel-reconnect-count c) 2))
+  (test-case "only well-formed DID reads are replay-safe"
+    (check-true (doip-replay-safe-request? '(#x22 #xFD #x00)))
+    (for ([req (in-list '((#x22) (#x22 #xFD) (#x31 1 #xFF 0)
+                          (#x34 0) (#x36 1 0) (#x11 1) (#x27 1)))])
+      (check-false (doip-replay-safe-request? req))))
+  (test-case "disconnect closes ports even before activation succeeds"
+    (define c (make-doip-client #x0E00 #x0E10))
+    (define in (open-input-bytes #""))
+    (define out (open-output-bytes))
+    (set-box! (doip-client-in-box c) in)
+    (set-box! (doip-client-out-box c) out)
+    (doip-client-disconnect! c)
+    (check-true (port-closed? in))
+    (check-true (port-closed? out))
+    (check-false (doip-client-connected? c))))
