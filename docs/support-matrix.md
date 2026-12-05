@@ -74,28 +74,31 @@ runs; nothing resumes blindly. 刷写中断电属于 ECU 引导程序场景。�
 合约：计划的 `expectedFingerprint` 在任何驱动调用前重新校验镜像，新
 一轮从擦除开始；跨运行不携带状态，也不盲目续传。
 
-**DoIP reconnect / DoIP 重连** — With `--reconnect N`, connection-class
-errors (link dropped, peer refused) re-establish the TCP link and routing
-activation within N bounded rounds before surfacing; UDS-level failures
-are never retried here. This is what lets the post-reset confirmation
-gate poll across an ECU's reboot window. With reconnect disabled the
-error surfaces untouched.
-**DoIP 重连** — 使用 `--reconnect N` 时，连接类错误（链路断开、对端拒
-绝）会在 N 轮有界重试内重建 TCP 链路与路由激活；UDS 层失败绝不在此层
-重试。这正是复位后确认门能跨过 ECU 重启窗口持续轮询的原因。禁用重连时
-错误原样上抛。
+**DoIP reconnect / DoIP 重连** — With `--reconnect N`, the transport
+can retry connection setup before a request starts, and raw well-formed
+ReadDataByIdentifier requests may be replayed within the configured
+limit. Once a programming request starts, even a failed write or flush
+can mean the ECU received it: the transport refuses automatic replay.
+The post-reset read gate retains its bounded reconnect path. UDS
+negative responses and protocol failures are not connection retries.
+**DoIP 重连** — 使用 `--reconnect N` 时，请求开始前的连接建立可以
+有界重试；格式合法的原始 DID 读请求也可以有界重放。编程请求一旦开始，
+即使本地写入或 flush 失败也不能证明 ECU 没有收到，传输层拒绝自动重放。
+复位后只读确认门保留有界重连路径。UDS 负响应与协议错误不属于连接重试。
 **Session loss / 会话失效** — An expired programming session surfaces as
 a negative response (typically `0x7F`/`conditionsNotCorrect`) with the
 failing step named in the evidence; the run stops instead of guessing.
 会话过期以负响应呈现（通常 `0x7F`/`conditionsNotCorrect`），失败证据
 指明卡在哪个步骤；运行停止而不是猜。
 
-**Dangerous steps / 危险步骤** — Erase and download are never retried
-automatically. The only automatic retry is the bounded block retry
-above; everything else stops with structured evidence (step name, NRC
-name, bounded and fingerprinted failure output). 擦除与下载永不自动重
-试；唯一的自动重试是上述有界块重试，其余一律以结构化证据（步骤名、
-NRC 名、有界且带指纹的失败输出）停止。
+**Dangerous steps / 危险步骤** — DoIP transport does not automatically
+replay a programming request after an ambiguous send. This does not
+disable existing plan-level `onFail` transaction replay or configured
+erase polling; those are distinct engine policies and require review.
+Do not assume a failed request is safe to repeat without ECU-specific
+recovery evidence. DoIP 传输层不盲目重放结果未知的编程请求。现有计划层
+`onFail` 整事务重放与配置的擦除轮询属于独立引擎策略，并未因此禁用；
+应按 ECU 恢复证据审查，不能把失败等同于未执行。
 
 **Reserved plan fields / 计划中的保留字段** — both are enforced now.
 `onFail`: `retry` replays the whole transaction once on a non-permanent
