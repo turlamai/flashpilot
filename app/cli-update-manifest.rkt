@@ -5,7 +5,8 @@
 ;; native Ed25519 signing. The published CLI component discriminator stays.
 (require json racket/date racket/format racket/list racket/file
          (only-in file/sha1 bytes->hex-string)
-         crypto (only-in crypto/libcrypto libcrypto-factory)
+         (only-in crypto pk-key? pk-key->datum datum->pk-key pk-sign pk-verify)
+         (only-in crypto/libcrypto libcrypto-factory)
          (only-in keel/semver [semver? version?] semver<?)
          waybill/manifest/envelope waybill/selection)
 
