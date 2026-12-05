@@ -6,7 +6,7 @@
 (require crypto
          (only-in crypto/libcrypto libcrypto-factory)
          rackunit
-         rivet/distribution
+         "../app/cli-update-manifest.rkt"
          "../app/update-policy.rkt")
 
 (crypto-factories (list libcrypto-factory))
