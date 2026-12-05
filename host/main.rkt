@@ -10,9 +10,10 @@
          glaze/events
          racket/runtime-path
          json
+         "verify.rkt"
          "../app/domain.rkt")
 
-(provide api event-bus)
+(provide api event-bus public-dir)
 
 (define event-bus (make-event-bus))
 (define operation-lock (make-semaphore 1))
@@ -48,16 +49,26 @@
    (call-domain domain:flash-plan planPath)])
 
 (define-runtime-path public-dir "web")
+(define-runtime-path examples-dir "../examples")
 
 (module+ main
-  (define-values (_kind stop)
-    (run-app #:public-dir public-dir
-             #:api api
-             #:events event-bus
-             #:transport 'http
-             #:api-token #t
-             #:app-id "flashpilot"
-             #:title "FlashPilot"
-             #:width 1200
-             #:height 800))
-  (stop))
+  (define args (vector->list (current-command-line-arguments)))
+  (cond
+    [(and (= (length args) 2) (equal? (car args) "--verify"))
+     ;; CI launches the real distribution in this explicit simulator-only
+     ;; mode. It uses the same routes, assets and bundled examples.
+     (verify-host! api event-bus public-dir examples-dir
+                   (path->complete-path (cadr args)))]
+    [(null? args)
+     (define-values (_kind stop)
+       (run-app #:public-dir public-dir
+                #:api api
+                #:events event-bus
+                #:transport 'http
+                #:api-token #t
+                #:app-id "flashpilot"
+                #:title "FlashPilot"
+                #:width 1200
+                #:height 800))
+     (stop)]
+    [else (error 'flashpilot "expected no arguments or --verify OUTPUT-DIR")]))

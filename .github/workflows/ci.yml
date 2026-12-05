@@ -28,7 +28,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Release version gate (VERSION == CHANGELOG == rivet.rktd == info.rkt == backend == CLI)
+      - name: Release version and carrier-neutral build gate
         shell: bash
         run: bash scripts/check-release-version.sh
       - name: Setup Racket
@@ -50,7 +50,7 @@ jobs:
         run: raco make app/backend.rkt
       - name: Install Glaze for replacement host
         shell: bash
-        run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#680ba4dd8ebe453c6852c7138505b747659f0146'
+        run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
       - name: Compile replacement Glaze host
         shell: bash
         run: raco make host/main.rkt
@@ -64,6 +64,8 @@ jobs:
         run: raco test app/mcp.rkt
       - name: Test (UDS/ISO-TP/flash plans/DTC/providers)
         run: raco test racket/flashpilot
+      - name: Install carrier-independent CLI update dependencies (pinned Waybill)
+        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4'
       - name: Offline signed CLI update trust tests (no release secrets)
         run: raco test tests/update-policy-test.rkt
       - name: CLI identity contract tests (--version, exit codes)

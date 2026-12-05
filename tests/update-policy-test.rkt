@@ -6,7 +6,9 @@
 (require crypto
          (only-in crypto/libcrypto libcrypto-factory)
          rackunit
-         rivet/distribution
+         json
+         waybill/manifest/envelope
+         "../app/cli-update-manifest.rkt"
          "../app/update-policy.rkt")
 
 (crypto-factories (list libcrypto-factory))
@@ -94,5 +96,31 @@
                                 [artifacts
                                  (list (struct-copy update-artifact cli-asset
                                         [size (add1 flashpilot-update-artifact-byte-limit)]))])))))
+
+;; An independently constructed schema-1 payload (not the new serializer)
+;; proves the existing wire contract can still be consumed.
+(define (fixture-bytes doc)
+  (define payload (string->bytes/utf-8 (jsexpr->string doc)))
+  (define out (open-output-bytes))
+  (write-signed-envelope payload key-id (lambda (p) (pk-sign signer p)) out)
+  (get-output-bytes out))
+(define fixture-asset
+  (hasheq 'platform "linux" 'architecture "x64" 'url canonical-url
+          'sha256 (make-string 64 #\a) 'size 100000
+          'installer "zip" 'arguments '() 'component "cli"))
+(define fixture
+  (hasheq 'schema 1 'application_id "site.jrtx.flashpilot" 'version "0.2.0"
+          'build 2 'channel "stable" 'published_at "2026-11-01T00:00:00Z"
+          'minimum_version "0.0.0" 'previous_version 'null
+          'rollback_allowed #f 'rollout 100 'artifacts (list fixture-asset)))
+(check-equal? (update-artifact-url (update-candidate-artifact (preview (fixture-bytes fixture))))
+              canonical-url)
+(check-false (preview (fixture-bytes (hash-set fixture 'rollout 0))))
+(check-false (preview (fixture-bytes (hash-set fixture 'minimum_version "0.1.1"))))
+(check-exn #rx"duplicate artifact identity"
+           (lambda () (preview (fixture-bytes (hash-set fixture 'artifacts (list fixture-asset fixture-asset))))))
+(check-exn #rx"invalid schema fields"
+           (lambda () (preview (fixture-bytes (hash-set fixture 'unexpected #t)))))
+(check-false (preview (fixture-bytes (hash-set fixture 'artifacts (list (hash-remove fixture-asset 'component))))))
 
 (displayln "FlashPilot signed CLI update preview tests passed")
