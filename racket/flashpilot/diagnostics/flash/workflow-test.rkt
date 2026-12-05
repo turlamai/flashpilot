@@ -282,8 +282,8 @@
     (check-equal? (map flash-step-summary-step (uds-flash-result-steps result))
                   '("abort")))
 
-  (test-case "resetAndRetry resets before replaying"
-    (define channel (make-sim-uds-channel #:fail-once-requests (list #x27)))
+  (test-case "resetAndRetry resets only after initial session busy"
+    (define channel (make-sim-uds-channel #:fail-once-requests (list #x10)))
     (define plan
       (struct-copy uds-flash-plan (flash-plan-for test-image) [on-fail 'resetAndRetry]))
     (define result (sim-channel-flash channel plan))
@@ -292,6 +292,30 @@
       (findf (lambda (s) (string=? (flash-step-summary-step s) "recovery"))
              (uds-flash-result-steps result)))
     (check-true (string-contains? (flash-step-summary-detail recovery) "resetAndRetry")))
+
+  (test-case "recovery reset failure prevents transaction replay"
+    (define channel (make-sim-uds-channel #:fail-once-requests (list #x10 #x11)))
+    (define plan
+      (struct-copy uds-flash-plan (flash-plan-for test-image) [on-fail 'resetAndRetry]))
+    (define result (sim-channel-flash channel plan))
+    (check-false (uds-flash-result-ok result))
+    (check-true (string-contains? (uds-flash-result-error result) "Recovery reset failed"))
+    (check-false (member "recovery" (map flash-step-summary-step (uds-flash-result-steps result)))))
+
+  ;; A rejected security request, erase, transfer or final reset must
+  ;; not restart the transaction, even when the plan requests onFail.
+  (for* ([mode (in-list '(retry resetAndRetry))]
+         [sid (in-list '(#x27 #x31 #x34 #x36 #x37 #x11))])
+    (test-case (format "onFail ~a refuses replay at SID ~a" mode sid)
+      (define channel (make-sim-uds-channel #:fail-once-requests (list sid)))
+      (define plan (struct-copy uds-flash-plan (flash-plan-for test-image) [on-fail mode]))
+      (define result (sim-channel-flash channel plan))
+      (check-false (uds-flash-result-ok result))
+      (check-true (string-contains? (uds-flash-result-error result) "Automatic transaction replay refused"))
+      (check-false (member "recovery" (map flash-step-summary-step (uds-flash-result-steps result))))
+      (define ecu (unbox (sim-uds-channel-ecu-box channel)))
+      (check-equal? (uds-processor-erase-count (simulated-uds-ecu-processor ecu))
+                    (if (memv sid '(#x27 #x31)) 0 1))))
 
   (test-case "identity failures never enter a recovery round"
     (define channel (make-sim-uds-channel #:fail-once-requests (list #x10)))
