@@ -10,7 +10,7 @@
          racket/match
          racket/path
          racket/string
-         rivet/distribution)
+         "../app/cli-update-manifest.rkt")
 
 (provide sign-cli-update-manifest!
          parse-sign-cli-update-arguments)
