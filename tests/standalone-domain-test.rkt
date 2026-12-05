@@ -1,5 +1,5 @@
 #lang racket/base
-(require rackunit json racket/runtime-path "../app/domain.rkt")
+(require rackunit json racket/file racket/runtime-path "../app/domain.rkt")
 
 (define-runtime-path examples "../examples")
 
@@ -40,3 +40,25 @@
   (check-false (hash-ref failed 'ok))
   (check-equal? (hash-ref failed 'schema) "flashpilot.report/v1")
   (check-equal? (hash-ref failed 'steps) '()))
+
+(module+ test
+  (define mismatched (make-temporary-file "flashpilot-mismatch-~a.json"))
+  (dynamic-wind
+    void
+    (lambda ()
+      (call-with-output-file mismatched #:exists 'truncate
+        (lambda (out) (write-json (hasheq 'segments (list (hasheq 'address "0x1000" 'data "AABB"))
+                  'expectedFingerprint "0000000000000000") out)))
+      (define path (path->string mismatched))
+      (check-false (hash-ref (string->jsexpr (domain:verify-plan path)) 'ok))
+      (define blocked (string->jsexpr (domain:flash-plan path)))
+      (check-false (hash-ref blocked 'ok))
+      (check-equal? (hash-ref blocked 'steps) '())
+      ;; The remote preflight must fail on fingerprint, not on connection.
+      (define remote (string->jsexpr
+                      (domain:flash-plan-remote path
+                                               "{\"host\":\"127.0.0.1\",\"port\":1}")))
+      (check-false (hash-ref remote 'ok))
+      (check-equal? (hash-ref remote 'steps) '())
+      (check-regexp-match #rx"fingerprint" (hash-ref remote 'error)))
+    (lambda () (delete-file mismatched))))
