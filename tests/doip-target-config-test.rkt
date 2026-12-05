@@ -29,4 +29,4 @@
       (string->jsexpr (domain:flash-plan-remote "nonexistent-plan.json" (jsexpr->string doc))))
     (check-false (hash-ref result 'ok))
     (check-equal? (hash-ref result 'steps) '())
-    (check-regexp-match #rx"connection-invalid" (hash-ref result 'error))))
+    (check-regexp-match #rx"^DoIP (port|ecu|tester|reconnectAttempts) must be" (hash-ref result 'error))))
