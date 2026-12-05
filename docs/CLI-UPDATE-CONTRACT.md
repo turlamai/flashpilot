@@ -10,8 +10,7 @@ a deliberate operator action per this contract.
 
 ## Phase 1: offline trust policy
 
-`app/update-policy.rkt` is a non-networked update *preview* using Rivet's
-common signed manifest format. It does not touch a device, replace the CLI,
+`app/update-policy.rkt` is a non-networked update *preview* using the existing schema 1 payload with Waybill's framework-neutral signed envelope and selection primitives. The CLI component discriminator and wire format remain unchanged. It does not touch a device, replace the CLI,
 read local flashing plans, or alter any configured transport. It requires:
 
 - An explicit user or agent command before checking for updates.
@@ -78,8 +77,8 @@ client-trusted*.
    behavior and archive parity checks; once clients embed the trust root
    they can trust it with no feed-side change.
 3. Add an explicit `flashpilot update check` command (with stable JSON,
-   documented exit codes), and `flashpilot update download` using Rivet's
-   timeout-bounded, signed-size, SHA-256-verified downloader. No implicit
+   documented exit codes), and `flashpilot update download` using Waybill's
+   bounded, signed-size, SHA-256-verified downloader. No implicit
    update check on ordinary flash/validate/verify commands.
 4. Keep installation a deliberate, separate operator action. If installed
    by a package manager, delegate to that manager. Never overwrite an
