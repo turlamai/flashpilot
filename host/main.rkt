@@ -41,7 +41,11 @@
    (call-domain domain:dtc-read)]
   [(POST "api/plan/verify" #:returns GValue)
    (verifyPlan [planPath GString])
-   (call-domain domain:verify-plan planPath)])
+   (call-domain domain:verify-plan planPath)]
+  ;; Explicit simulation only: no transport or target argument is accepted.
+  [(POST "api/simulator/execute" #:returns GValue)
+   (executeSimulator [planPath GString])
+   (call-domain domain:flash-plan planPath)])
 
 (define-runtime-path public-dir "web")
 
