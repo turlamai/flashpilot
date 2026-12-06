@@ -13,7 +13,9 @@
          "verify.rkt"
          "../app/domain.rkt")
 
-(provide api event-bus public-dir)
+;; Keep the resource directory private: glaze's generated packaging
+;; wrapper imports its own public-dir binding.
+(provide api event-bus)
 
 (define event-bus (make-event-bus))
 (define operation-lock (make-semaphore 1))

@@ -42,6 +42,8 @@ jobs:
         run: raco pkg install --auto --name flashpilot --link racket
       - name: Compile standalone domain before installing desktop frameworks
         run: raco make app/domain.rkt
+      - name: DoIP target configuration regression tests
+        run: raco test tests/doip-target-config-test.rkt
       - name: Standalone domain regression tests
         run: raco test tests/standalone-domain-test.rkt
       - name: Install Rivet (pinned to the acceptance engine version)

@@ -110,33 +110,29 @@
                     [exn:flashpilot:validation?
                      (lambda (e) (verify-abort "plan-invalid" (exn-message e)))])
       (read-flash-plan-json text)))
-  (define plan (uds-flash-hardening-plan hardening))
-  (define base-dir (plan-base-directory plan-path))
   (define loaded
-    (for/list ([seg (in-list (uds-flash-plan-segments plan))])
-      (if (and (uds-flash-segment-data seg) (not (null? (uds-flash-segment-data seg))))
-          seg
-          (with-handlers
-              ([exn:verify-abort? raise]
-               [exn:flashpilot:validation?
-                (lambda (e)
-                  (define message (exn-message e))
-                  (if (string-prefix? message "Flash plan segment file not found")
-                      (verify-abort "segment-unavailable" message)
-                      (verify-abort "plan-invalid" message)))])
-            (struct-copy uds-flash-segment seg
-                         [data (bytes->list
-                                (read-segment-file (uds-flash-segment-file seg)
-                                                   base-dir))])))))
-  (values hardening (struct-copy uds-flash-plan plan [segments loaded])))
+    (with-handlers
+        ([exn:flashpilot:validation?
+          (lambda (e)
+            (define message (exn-message e))
+            (if (string-prefix? message "Flash plan segment file not found")
+                (verify-abort "segment-unavailable" message)
+                (verify-abort "plan-invalid" message)))])
+      (resolve-plan-segments hardening (plan-base-directory plan-path))))
+  (values hardening loaded))
+
+(define (require-plan-preflight! hardening plan)
+  (define blocking (plan-blocking-errors (plan-preflight-issues hardening plan)))
+  (unless (null? blocking)
+    (verify-abort "plan-invalid" (plan-validation-issue-message (car blocking)))))
 
 (define (verify-plan-result plan-path)
   (define-values (hardening plan*) (load-plan plan-path))
-  (define issues (plan-validation-issues plan*))
+  (define issues (plan-preflight-issues hardening plan*))
   (define blocking (plan-blocking-errors issues))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (define expected (uds-flash-hardening-expected-fingerprint hardening))
-  (define match (and expected (string-ci=? expected fingerprint)))
+  (define match (and expected (plan-fingerprint-matches? hardening plan*)))
   (hasheq 'ok (and (null? blocking) (if expected match #t))
           'file plan-path
           'error 'null
@@ -187,6 +183,7 @@
               (path->string bundled)
               plan-path))))
   (define-values (hardening plan*) (load-plan resolved))
+  (require-plan-preflight! hardening plan*)
   ;; Stream the audited workflow to the hosts as it happens; the final
   ;; result still arrives through the RPC completion.
   (define result
@@ -253,16 +250,6 @@
 ;; The connection object is one JSON string: {host, port, tester, ecu,
 ;; reconnectAttempts, reconnectDelayMs}. Same engine, same report shape,
 ;; same live plan-progress events as the embedded bench.
-(define (parse-hex-word v label default)
-  (cond
-    [(not v) default]
-    [(string? v)
-     (define n (string->number (if (string-prefix? (string-downcase v) "0x")
-                                   (substring v 2)
-                                   v) 16))
-     (or n default)]
-    [else default]))
-
 (define (flash-plan-remote-result plan-path connection)
   (define doc
     (with-handlers ([exn:fail? (lambda (e)
@@ -273,17 +260,23 @@
                                "connection must be a JSON object.")))
         parsed)))
   (define host (hash-ref doc 'host #f))
-  (unless (and (string? host) (not (string-blank? host)))
-    (raise (verify-abort "connection-invalid" "connection.host must be a non-empty string.")))
-  (define port (or (hash-ref doc 'port #f) doip-port))
-  (define tester (parse-hex-word (hash-ref doc 'tester #f) "tester" #x0E00))
-  (define ecu (parse-hex-word (hash-ref doc 'ecu #f) "ecu" #x0E10))
-  (define reconnect-attempts (or (hash-ref doc 'reconnectAttempts #f) 0))
-  (define reconnect-delay (or (hash-ref doc 'reconnectDelayMs #f) 1000))
+  (define-values (port tester ecu reconnect-attempts reconnect-delay)
+    (with-handlers ([exn:flashpilot:validation?
+                     (lambda (e) (verify-abort "connection-invalid" (exn-message e)))])
+      (define (number-field key default minimum maximum #:radix [radix 10])
+        (parse-doip-integer (hash-ref doc key default) key minimum maximum #:radix radix))
+      (define port (number-field 'port doip-port 1 65535))
+      (define tester (number-field 'tester #x0E00 0 #xFFFF #:radix 16))
+      (define ecu (number-field 'ecu #x0E10 0 #xFFFF #:radix 16))
+      (define attempts (number-field 'reconnectAttempts 0 0 #x7FFFFFFF))
+      (define delay (number-field 'reconnectDelayMs 1000 0 #x7FFFFFFF))
+      (validate-doip-target! host port tester ecu attempts delay)
+      (values port tester ecu attempts delay)))
   (define transport-label (string-append "doip " host ":" (number->string port)))
   (define-values (hardening plan*)
     (with-handlers ([exn:verify-abort? raise])
       (load-plan plan-path)))
+  (require-plan-preflight! hardening plan*)
   (define channel
     (make-doip-uds-channel host port tester ecu
                            #:reconnect-attempts reconnect-attempts

@@ -25,21 +25,9 @@
 
 ;; ---- plan loading (same path the CLI uses) --------------------------------
 
-(define (load-plan hardening*)
-  (struct-copy uds-flash-plan (uds-flash-hardening-plan hardening*)
-               [segments
-                (for/list ([seg (in-list (uds-flash-plan-segments
-                                          (uds-flash-hardening-plan hardening*)))])
-                  (if (and (uds-flash-segment-data seg)
-                           (not (null? (uds-flash-segment-data seg))))
-                      seg
-                      (struct-copy uds-flash-segment seg
-                                   [data (bytes->list
-                                          (read-segment-file (uds-flash-segment-file seg)
-                                                             (current-directory)))])))]))
-
 (define (load-plan-from-string text)
-  (load-plan (read-flash-plan-json text)))
+  (define hardening (read-flash-plan-json text))
+  (values hardening (resolve-plan-segments hardening (current-directory))))
 
 ;; Fail closed before opening a channel. Simulation is the only MCP
 ;; programming mode until a target-bound approval contract is available.
@@ -84,9 +72,10 @@
     [(sim) (make-sim-uds-channel)]))
 
 (define (channel-request ch request)
-  (if (sim-uds-channel? ch)
-      (sim-channel-request ch request 1000 5000)
-      (can-uds-channel-request ch request 1000 5000)))
+  (cond
+    [(sim-uds-channel? ch) (sim-channel-request ch request 1000 5000)]
+    [(doip-uds-channel? ch) (doip-uds-channel-request ch request 1000 5000)]
+    [else (can-uds-channel-request ch request 1000 5000)]))
 
 (define (channel-flash ch plan)
   (if (sim-uds-channel? ch)
@@ -145,8 +134,8 @@
 (define (call-tool name args)
   (case name
     [("flashpilot_validate")
-     (define plan* (load-plan-from-string (hash-ref args 'plan_json)))
-     (define issues (plan-validation-issues plan*))
+     (define-values (hardening plan*) (load-plan-from-string (hash-ref args 'plan_json)))
+     (define issues (plan-preflight-issues hardening plan*))
      (define errors (plan-blocking-errors issues))
      (hasheq 'ok (null? errors)
              'valid (null? errors)
@@ -155,8 +144,8 @@
              'issues (plan-issues->json issues))]
     [("flashpilot_flash")
      (require-sim-flash! args)
-     (define plan* (load-plan-from-string (hash-ref args 'plan_json)))
-     (define issues (plan-blocking-errors (plan-validation-issues plan*)))
+     (define-values (hardening plan*) (load-plan-from-string (hash-ref args 'plan_json)))
+     (define issues (plan-blocking-errors (plan-preflight-issues hardening plan*)))
      (unless (null? issues)
        (error "plan failed validation; run flashpilot_validate first: ~a"
               (plan-validation-issue-message (car issues))))
@@ -241,3 +230,27 @@
                                    (hash-set real 'request_hex "3101ff00"))))
   (check-not-exn
    (lambda () (guard-raw-request! (hasheq) '(#x31 1 0 0)))))
+
+;; Loopback-only integration: the agent read path must dispatch to DoIP,
+;; not the unrelated CAN channel interface. No external ECU is contacted.
+(module+ test
+  (define server (start-simulated-doip-server #:enable-discovery #f))
+  (define loopback (make-doip-uds-channel "127.0.0.1"
+                                         (simulated-doip-server-listen-port server)
+                                         #x0E00 #x0E10))
+  (dynamic-wind
+    void
+    (lambda ()
+      (define response (channel-request loopback (uds-read-did #xFD00)))
+      (check-true (uds-request-result-positive response)))
+    (lambda ()
+      (doip-channel-disconnect! loopback)
+      (simulated-doip-server-dispose! server))))
+
+(module+ test
+  (define bad-plan-args
+    (hasheq 'plan_json (jsexpr->string (hasheq 'segments (list (hasheq 'address "0x1000" 'data "AABB"))
+                  'expectedFingerprint "0000000000000000"))))
+  (check-false (hash-ref (call-tool "flashpilot_validate" bad-plan-args) 'ok))
+  (check-exn #rx"fingerprint"
+             (lambda () (call-tool "flashpilot_flash" bad-plan-args))))

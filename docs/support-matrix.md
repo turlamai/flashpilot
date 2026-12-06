@@ -98,17 +98,13 @@ name, bounded and fingerprinted failure output). 擦除与下载永不自动重
 NRC 名、有界且带指纹的失败输出）停止。
 
 **Reserved plan fields / 计划中的保留字段** — both are enforced now.
-`onFail`: `retry` replays the whole transaction once on a non-permanent
-failure, `resetAndRetry` adds a best-effort hard EcuReset first; the
-identity gate never replays (a wrong target is not touched twice).
+`onFail`: `retry` permits one restart only after the initial session request receives explicit NRC 0x21 (busyRepeatRequest). `resetAndRetry` additionally requires a positive reset response before that restart. Neither mode restarts after security access, vendor routines, erase, download or final reset; identity failures never replay.
 `powerGuard`: the engine polls the configured meter provider
 (`sim` constant or an external `command:` script reporting live mA)
 through erase and download; out-of-band current aborts permanently — a
 physical safety event is never blindly retried, and a plan without a
 provider does not enforce (no silent fake meters).
-**已执行字段**：两个都已生效。`onFail`——`retry` 在非永久性失败后整事
-务重放一次，`resetAndRetry` 先尽力硬复位；身份门失败永不重放（错误目
-标不被触碰第二次）。`powerGuard`——引擎在擦除与下载期间轮询所配
+**已执行字段**：两个都已生效。`onFail`——`retry` 仅允许初始会话收到明确 NRC 0x21 后重启一次；`resetAndRetry` 还要求复位正响应。安全访问、厂商例程、擦除、下载或最终复位后禁止整事务重放；身份门失败永不重放。`powerGuard`——引擎在擦除与下载期间轮询所配
 provider（`sim` 常量或外接 `command:` 脚本回读实时 mA）；电流越界永久
 中止——物理安全事件绝不盲目重试；未配 provider 的计划不执行（杜绝静
 默假表）。

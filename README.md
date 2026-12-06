@@ -114,7 +114,7 @@ Every command prints one JSON object — camelCase fields, stable names, bounded
 }
 ```
 
-- `onFail` — `retry` or `resetAndRetry` (best-effort ECU reset, then one retry).
+- `onFail` — `retry` or `resetAndRetry`: one restart only on explicit NRC 0x21 at initial session establishment; the latter requires a confirmed reset. No automatic transaction replay after security or programming begins.
 - `powerGuard` — enforced: polls the configured meter provider (built-in `sim`, or an external `command:` script printing live mA) during erase/download; out-of-band current aborts permanently — safety events are never retried.
 - `expectedIdentity` — ECU identification gate: DIDs are read and compared byte-exact as the first flash step; a wrong target is never touched.
 - `erasePoll` — polled erase for slice-erase ECUs: repeat the erase routine until a status byte reports done (`statusByte`/`maxRounds`/`roundTimeoutMs`), abort honestly on exhaustion.

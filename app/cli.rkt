@@ -75,31 +75,26 @@
 ;; ----------------------------------------------------------------------------
 
 (define (make-channel args #:data-length [data-length 8])
-  ;; args->hash stores option values as strings; case datums here must be
-  ;; strings too — symbol datums silently fall through to the sim channel.
-  (case (hash-ref args 'transport #f)
-    [("lin") (make-lin-uds-channel)]
-    [("doip")
-     (define host (or (hash-ref args 'host #f)
-                      (fail "validation" "--transport doip requires --host." 2)))
-     ;; Hex-word options accept 0x-prefixed strings (addresses/IDs are
-     ;; conventionally written 0x...); plain decimals keep base 10.
-     (define (opt-number key default)
-       (define v (hash-ref args key #f))
-       (cond
-         [(not (string? v)) default]
-         [(string-prefix? (string-downcase v) "0x")
-          (or (string->number (substring v 2) 16) default)]
-         [else (or (string->number v) default)]))
-     (let ([port (opt-number 'port doip-port)]
-           [tester (opt-number 'tester #x0E00)]
-           [ecu (opt-number 'ecu #x0E10)]
-           [reconnect (opt-number 'reconnect 0)]
-           [reconnect-delay (opt-number 'reconnect-delay-ms 1000)])
-       (make-doip-uds-channel host port tester ecu
-                              #:reconnect-attempts reconnect
-                              #:reconnect-delay-ms reconnect-delay))]
-    [else (make-sim-uds-channel #:data-length data-length)]))
+  (define transport (hash-ref args 'transport "sim"))
+  (define doip-keys '(host port tester ecu reconnect reconnect-delay-ms))
+  (when (and (not (equal? transport "doip"))
+             (ormap (lambda (key) (hash-has-key? args key)) doip-keys))
+    (fail "validation" "DoIP options require --transport doip." 2))
+  (cond
+    [(equal? transport "sim") (make-sim-uds-channel #:data-length data-length)]
+    [(equal? transport "lin") (make-lin-uds-channel)]
+    [(equal? transport "doip")
+     (define host (hash-ref args 'host #f))
+     (define (opt-number key default minimum maximum)
+       (parse-doip-integer (hash-ref args key default) key minimum maximum))
+     (make-doip-uds-channel
+      host
+      (opt-number 'port doip-port 1 65535)
+      (opt-number 'tester #x0E00 0 #xFFFF)
+      (opt-number 'ecu #x0E10 0 #xFFFF)
+      #:reconnect-attempts (opt-number 'reconnect 0 0 #x7FFFFFFF)
+      #:reconnect-delay-ms (opt-number 'reconnect-delay-ms 1000 0 #x7FFFFFFF))]
+    [else (fail "validation" "Unsupported transport; expected sim, lin or doip." 2)]))
 
 (define (channel-request ch request)
   (cond
@@ -164,19 +159,7 @@
                   (split-path (simplify-path (path->complete-path plan-path)))])
       (path->string dir)))
   (define hardening (read-flash-plan-json (file->string plan-path)))
-  (define plan (uds-flash-hardening-plan hardening))
-  (define plan*
-    (struct-copy uds-flash-plan plan
-                 [segments
-                  (for/list ([seg (in-list (uds-flash-plan-segments plan))])
-                    (if (and (uds-flash-segment-data seg)
-                             (not (null? (uds-flash-segment-data seg))))
-                        seg
-                        (struct-copy uds-flash-segment seg
-                                     [data (bytes->list
-                                            (read-segment-file (uds-flash-segment-file seg)
-                                                               base-dir))])))]))
-  (values hardening plan*))
+  (values hardening (resolve-plan-segments hardening base-dir)))
 
 (define (cmd-flash args)
   (define plan-path
@@ -184,11 +167,14 @@
   (define-values (hardening plan*) (load-plan-segments plan-path))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (define expected (uds-flash-hardening-expected-fingerprint hardening))
-  (when (and expected (not (string-ci=? expected fingerprint)))
+  (unless (plan-fingerprint-matches? hardening plan*)
     (fail "fingerprint_mismatch"
           (format "Image fingerprint ~a does not match expectedFingerprint ~a."
                   fingerprint expected)
           1))
+  (define blocking (plan-blocking-errors (plan-preflight-issues hardening plan*)))
+  (unless (null? blocking)
+    (fail "validation" (plan-validation-issue-message (car blocking)) 1))
   (define channel (make-channel args #:data-length (uds-flash-hardening-data-length hardening)))
   ;; The report context is captured before the engine touches the ECU;
   ;; failed attempts write the same report — the failure is the evidence
@@ -215,7 +201,7 @@
   (define plan-path
     (or (arg-positional args 0) (fail "validation" "Missing plan path." 2)))
   (define-values (hardening plan*) (load-plan-segments plan-path))
-  (define issues (plan-validation-issues plan*))
+  (define issues (plan-preflight-issues hardening plan*))
   (define errors (plan-blocking-errors issues))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (print-result
@@ -244,32 +230,19 @@
 (define (cmd-verify args)
   (define plan-path
     (or (arg-positional args 0) (fail "validation" "Missing plan path." 2)))
-  (define base-dir
-    (let-values ([(dir _ __)
-                  (split-path (simplify-path (path->complete-path plan-path)))])
-      (path->string dir)))
-  (define hardening (read-flash-plan-json (file->string plan-path)))
-  (define plan (uds-flash-hardening-plan hardening))
-  (define plan*
-    (struct-copy uds-flash-plan plan
-                 [segments
-                  (for/list ([seg (in-list (uds-flash-plan-segments plan))])
-                    (if (and (uds-flash-segment-data seg)
-                             (not (null? (uds-flash-segment-data seg))))
-                        seg
-                        (struct-copy uds-flash-segment seg
-                                     [data (bytes->list
-                                            (read-segment-file (uds-flash-segment-file seg)
-                                                               base-dir))])))]))
+  (define-values (hardening plan*) (load-plan-segments plan-path))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (define expected (uds-flash-hardening-expected-fingerprint hardening))
-  (print-result (hasheq 'ok #t
+  (define issues (plan-preflight-issues hardening plan*))
+  (define ok? (null? (plan-blocking-errors issues)))
+  (print-result (hasheq 'ok ok?
                         'fingerprint fingerprint
                         'expected (or expected 'null)
-                        'match (if expected (string-ci=? expected fingerprint) 'null)
+                        'match (if expected (plan-fingerprint-matches? hardening plan*) 'null)
+                        'issues (plan-issues->json issues)
                         'segments (length (uds-flash-plan-segments plan*))
                         'expectedIdentity (identity-json (uds-flash-plan-expected-identity plan*))))
-  0)
+  (if ok? 0 1))
 
 ;; transports: the support matrix straight from code — evidence levels are
 ;; honest labels (ci-simulated / implemented-unverified / planned), never
@@ -366,7 +339,6 @@
     [else
      (define command (string->symbol (string-downcase (car argv))))
      (define args (args->hash (cdr argv)))
-     (define channel #f)
      (define exit-code
        (with-handlers
            ([cli-error? cli-error-exit-code]
@@ -378,7 +350,6 @@
              (lambda (e)
                (print-result (hasheq 'ok #f 'code "flash_failed" 'error (exn-message e)))
                1)])
-         (set! channel (make-channel args))
          (case command
            [(flash) (cmd-flash args)]
            [(transports) (cmd-transports args)]
