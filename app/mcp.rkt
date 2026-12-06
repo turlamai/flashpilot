@@ -72,9 +72,10 @@
     [(sim) (make-sim-uds-channel)]))
 
 (define (channel-request ch request)
-  (if (sim-uds-channel? ch)
-      (sim-channel-request ch request 1000 5000)
-      (can-uds-channel-request ch request 1000 5000)))
+  (cond
+    [(sim-uds-channel? ch) (sim-channel-request ch request 1000 5000)]
+    [(doip-uds-channel? ch) (doip-uds-channel-request ch request 1000 5000)]
+    [else (can-uds-channel-request ch request 1000 5000)]))
 
 (define (channel-flash ch plan)
   (if (sim-uds-channel? ch)
@@ -229,6 +230,22 @@
                                    (hash-set real 'request_hex "3101ff00"))))
   (check-not-exn
    (lambda () (guard-raw-request! (hasheq) '(#x31 1 0 0)))))
+
+;; Loopback-only integration: the agent read path must dispatch to DoIP,
+;; not the unrelated CAN channel interface. No external ECU is contacted.
+(module+ test
+  (define server (start-simulated-doip-server #:enable-discovery #f))
+  (define loopback (make-doip-uds-channel "127.0.0.1"
+                                         (simulated-doip-server-listen-port server)
+                                         #x0E00 #x0E10))
+  (dynamic-wind
+    void
+    (lambda ()
+      (define response (channel-request loopback (uds-read-did #xFD00)))
+      (check-true (uds-request-result-positive response)))
+    (lambda ()
+      (doip-channel-disconnect! loopback)
+      (simulated-doip-server-dispose! server))))
 
 (module+ test
   (define bad-plan-args

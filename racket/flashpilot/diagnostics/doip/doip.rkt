@@ -23,6 +23,8 @@
  (struct-out doip-frame)
  (struct-out doip-vehicle-identity)
  doip-port
+ parse-doip-integer
+ validate-doip-target!
  doip-frame->bytes
  doip-try-decode
  make-doip-frame-diagnostic-message
@@ -513,12 +515,46 @@
 ;; dropped link surfaces as an error. N > 0 retries the request on a
 ;; freshly re-established connection N times, sleeping reconnect-delay-ms
 ;; between rounds — the ECU must not be hammered mid-reboot.
+;; Parse explicitly supplied configuration; a malformed value is never
+;; replaced with a default. Bare strings use the caller's documented radix.
+(define (parse-doip-integer value label minimum maximum #:radix [radix 10])
+  (define n
+    (cond
+      [(exact-integer? value) value]
+      [(and (string? value) (regexp-match? #px"^0[xX][0-9a-fA-F]+$" value))
+       (string->number (substring value 2) 16)]
+      [(and (string? value)
+            (regexp-match? (if (= radix 16) #px"^[0-9a-fA-F]+$" #px"^[0-9]+$") value))
+       (string->number value radix)]
+      [else #f]))
+  (unless (and (exact-integer? n) (<= minimum n maximum))
+    (raise-validation (format "DoIP ~a must be an integer in [~a, ~a]." label minimum maximum)))
+  n)
+
+;; Shared constructor boundary: validate without creating a network link.
+(define (validate-doip-target! host port tester-address ecu-address reconnect-attempts reconnect-delay-ms)
+  (unless (and (string? host)
+               (not (string-blank? host))
+               (not (regexp-match? #px"[[:space:]]" host)))
+    (raise-validation "DoIP host must be a nonempty hostname or IP address without whitespace."))
+  (for ([entry (in-list (list (list port "port" 1 65535)
+                             (list tester-address "tester" 0 #xFFFF)
+                             (list ecu-address "ecu" 0 #xFFFF)
+                             (list reconnect-attempts "reconnect attempts" 0 #x7FFFFFFF)
+                             (list reconnect-delay-ms "reconnect delay ms" 0 #x7FFFFFFF)))])
+    (unless (and (exact-integer? (car entry))
+                 (<= (caddr entry) (car entry) (cadddr entry)))
+      (raise-validation (format "DoIP ~a must be an integer in [~a, ~a]."
+                                (cadr entry) (caddr entry) (cadddr entry)))))
+  (void))
+
 (define (make-doip-uds-channel host port tester-address ecu-address
                                #:security-level [security-level #f]
                                #:key-deriver-name [key-deriver-name "xor0x5a"]
                                #:max-block-payload [max-block-payload 1024]
                                #:reconnect-attempts [reconnect-attempts 0]
                                #:reconnect-delay-ms [reconnect-delay-ms 1000])
+  (validate-doip-target! host port tester-address ecu-address reconnect-attempts reconnect-delay-ms)
   (doip-uds-channel host port tester-address ecu-address security-level key-deriver-name
                     max-block-payload (box #f) (make-semaphore 1)
                     reconnect-attempts reconnect-delay-ms (box 0)))
