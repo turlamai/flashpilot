@@ -189,6 +189,10 @@
   (define total-bytes
     (for/sum ([seg (in-list (uds-flash-plan-segments plan))]) (length (uds-flash-segment-data seg))))
   (define client (flash-engine-client engine))
+  ;; Once security or vendor/programming operations begin, the engine
+  ;; cannot infer a safe restart from a negative or missing response.
+  (define recovery-closed? #f)
+  (define session-busy? #f)
 
   (define (add-step! step)
     (set! steps (cons step steps))
@@ -259,31 +263,38 @@
                    (flash-power-guard-min-ma guard)
                    (flash-power-guard-max-ma guard)))))))
 
-  ;; onFail recovery envelope: a non-permanent failure in the first
-  ;; attempt replays the whole transaction once — fresh session, fresh
-  ;; erase, semantically identical to the operator re-running the CLI.
-  ;; Permanent failures (wrong ECU) and cancellation never replay.
+  ;; Compatibility: onFail may retry only an explicitly rejected
+  ;; initial DiagnosticSessionControl (NRC 0x21) once. It never
+  ;; restarts security access, vendor routines, erase, transfer or
+  ;; reset. resetAndRetry is also bounded and must confirm the reset.
   (define on-fail (uds-flash-plan-on-fail plan))
   (let recovery-loop ([attempt 1])
+    (set! session-busy? #f)
     (with-handlers
-        ([exn:fail:flash:permanent? (lambda (e) (raise e))]
+        ([exn:fail:flash:permanent? raise]
          [exn:fail:flash?
           (lambda (e)
             (cond
-              [(and (= attempt 1) on-fail)
-               ;; resetAndRetry: best-effort hard reset first — a stuck
-               ;; programming session clears with the reset; outcome of
-               ;; the reset itself never changes the decision.
+              [(and (= attempt 1) on-fail
+                    (not recovery-closed?) session-busy?)
                (when (eq? on-fail 'resetAndRetry)
-                 (with-handlers ([exn:fail:uds? (lambda (_) (void))])
+                 (with-handlers ([exn:fail?
+                                  (lambda (reset-error)
+                                    (fail-permanently!
+                                     (format "Recovery reset failed; retry refused: ~a"
+                                             (exn-message reset-error))))])
                    (uds-require-positive client (uds-ecu-reset 1)
                                          #:timing (uds-timing 5000 5000)
                                          #:cancel cancel)))
                (add-step! (flash-step-summary
                            "recovery" #t
-                           (format "onFail ~a: replaying the transaction (attempt 2)." on-fail)
+                           (format "onFail ~a: retrying initial session after explicit busy response (attempt 2)." on-fail)
                            (elapsed-ms) #f))
                (recovery-loop 2)]
+              [(and on-fail (= attempt 1))
+               (fail-permanently!
+                (format "Automatic transaction replay refused; inspect ECU state before recovery. ~a"
+                        (exn-message e)))]
               [else (raise e)]))])
       (with-handlers
           ([exn:fail:uds?
@@ -342,16 +353,23 @@
 
     ;; 1. Diagnostic session control.
     (let ([sw (now-millis)])
-      (uds-require-positive client
-                            (uds-diagnostic-session (uds-flash-plan-session plan))
-                            #:timing (engine-timing plan)
-                            #:cancel cancel)
+      (with-handlers ([exn:fail:uds?
+                       (lambda (e)
+                         (set! session-busy? (equal? (exn:fail:uds-nrc e) #x21))
+                         (raise e))])
+        (uds-require-positive client
+                              (uds-diagnostic-session (uds-flash-plan-session plan))
+                              #:timing (engine-timing plan)
+                              #:cancel cancel))
       (add-step! (flash-step-summary "diagnostic-session"
                                      #t
                                      (format "session 0x~a accepted."
                                              (hex-up (uds-flash-plan-session plan) 2))
                                      (/ (- (now-millis) sw) 1.0)
                                      #f)))
+
+    ;; Close replay before any security or vendor/programming operation.
+    (set! recovery-closed? #t)
 
     ;; 2. Security access (optional).
     (when (uds-flash-plan-security-level plan)
