@@ -164,19 +164,7 @@
                   (split-path (simplify-path (path->complete-path plan-path)))])
       (path->string dir)))
   (define hardening (read-flash-plan-json (file->string plan-path)))
-  (define plan (uds-flash-hardening-plan hardening))
-  (define plan*
-    (struct-copy uds-flash-plan plan
-                 [segments
-                  (for/list ([seg (in-list (uds-flash-plan-segments plan))])
-                    (if (and (uds-flash-segment-data seg)
-                             (not (null? (uds-flash-segment-data seg))))
-                        seg
-                        (struct-copy uds-flash-segment seg
-                                     [data (bytes->list
-                                            (read-segment-file (uds-flash-segment-file seg)
-                                                               base-dir))])))]))
-  (values hardening plan*))
+  (values hardening (resolve-plan-segments hardening base-dir)))
 
 (define (cmd-flash args)
   (define plan-path
@@ -184,11 +172,14 @@
   (define-values (hardening plan*) (load-plan-segments plan-path))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (define expected (uds-flash-hardening-expected-fingerprint hardening))
-  (when (and expected (not (string-ci=? expected fingerprint)))
+  (unless (plan-fingerprint-matches? hardening plan*)
     (fail "fingerprint_mismatch"
           (format "Image fingerprint ~a does not match expectedFingerprint ~a."
                   fingerprint expected)
           1))
+  (define blocking (plan-blocking-errors (plan-preflight-issues hardening plan*)))
+  (unless (null? blocking)
+    (fail "validation" (plan-validation-issue-message (car blocking)) 1))
   (define channel (make-channel args #:data-length (uds-flash-hardening-data-length hardening)))
   ;; The report context is captured before the engine touches the ECU;
   ;; failed attempts write the same report — the failure is the evidence
@@ -215,7 +206,7 @@
   (define plan-path
     (or (arg-positional args 0) (fail "validation" "Missing plan path." 2)))
   (define-values (hardening plan*) (load-plan-segments plan-path))
-  (define issues (plan-validation-issues plan*))
+  (define issues (plan-preflight-issues hardening plan*))
   (define errors (plan-blocking-errors issues))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (print-result
@@ -244,32 +235,19 @@
 (define (cmd-verify args)
   (define plan-path
     (or (arg-positional args 0) (fail "validation" "Missing plan path." 2)))
-  (define base-dir
-    (let-values ([(dir _ __)
-                  (split-path (simplify-path (path->complete-path plan-path)))])
-      (path->string dir)))
-  (define hardening (read-flash-plan-json (file->string plan-path)))
-  (define plan (uds-flash-hardening-plan hardening))
-  (define plan*
-    (struct-copy uds-flash-plan plan
-                 [segments
-                  (for/list ([seg (in-list (uds-flash-plan-segments plan))])
-                    (if (and (uds-flash-segment-data seg)
-                             (not (null? (uds-flash-segment-data seg))))
-                        seg
-                        (struct-copy uds-flash-segment seg
-                                     [data (bytes->list
-                                            (read-segment-file (uds-flash-segment-file seg)
-                                                               base-dir))])))]))
+  (define-values (hardening plan*) (load-plan-segments plan-path))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (define expected (uds-flash-hardening-expected-fingerprint hardening))
-  (print-result (hasheq 'ok #t
+  (define issues (plan-preflight-issues hardening plan*))
+  (define ok? (null? (plan-blocking-errors issues)))
+  (print-result (hasheq 'ok ok?
                         'fingerprint fingerprint
                         'expected (or expected 'null)
-                        'match (if expected (string-ci=? expected fingerprint) 'null)
+                        'match (if expected (plan-fingerprint-matches? hardening plan*) 'null)
+                        'issues (plan-issues->json issues)
                         'segments (length (uds-flash-plan-segments plan*))
                         'expectedIdentity (identity-json (uds-flash-plan-expected-identity plan*))))
-  0)
+  (if ok? 0 1))
 
 ;; transports: the support matrix straight from code — evidence levels are
 ;; honest labels (ci-simulated / implemented-unverified / planned), never

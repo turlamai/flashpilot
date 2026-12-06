@@ -25,21 +25,9 @@
 
 ;; ---- plan loading (same path the CLI uses) --------------------------------
 
-(define (load-plan hardening*)
-  (struct-copy uds-flash-plan (uds-flash-hardening-plan hardening*)
-               [segments
-                (for/list ([seg (in-list (uds-flash-plan-segments
-                                          (uds-flash-hardening-plan hardening*)))])
-                  (if (and (uds-flash-segment-data seg)
-                           (not (null? (uds-flash-segment-data seg))))
-                      seg
-                      (struct-copy uds-flash-segment seg
-                                   [data (bytes->list
-                                          (read-segment-file (uds-flash-segment-file seg)
-                                                             (current-directory)))])))]))
-
 (define (load-plan-from-string text)
-  (load-plan (read-flash-plan-json text)))
+  (define hardening (read-flash-plan-json text))
+  (values hardening (resolve-plan-segments hardening (current-directory))))
 
 ;; Fail closed before opening a channel. Simulation is the only MCP
 ;; programming mode until a target-bound approval contract is available.
@@ -145,8 +133,8 @@
 (define (call-tool name args)
   (case name
     [("flashpilot_validate")
-     (define plan* (load-plan-from-string (hash-ref args 'plan_json)))
-     (define issues (plan-validation-issues plan*))
+     (define-values (hardening plan*) (load-plan-from-string (hash-ref args 'plan_json)))
+     (define issues (plan-preflight-issues hardening plan*))
      (define errors (plan-blocking-errors issues))
      (hasheq 'ok (null? errors)
              'valid (null? errors)
@@ -155,8 +143,8 @@
              'issues (plan-issues->json issues))]
     [("flashpilot_flash")
      (require-sim-flash! args)
-     (define plan* (load-plan-from-string (hash-ref args 'plan_json)))
-     (define issues (plan-blocking-errors (plan-validation-issues plan*)))
+     (define-values (hardening plan*) (load-plan-from-string (hash-ref args 'plan_json)))
+     (define issues (plan-blocking-errors (plan-preflight-issues hardening plan*)))
      (unless (null? issues)
        (error "plan failed validation; run flashpilot_validate first: ~a"
               (plan-validation-issue-message (car issues))))
@@ -241,3 +229,11 @@
                                    (hash-set real 'request_hex "3101ff00"))))
   (check-not-exn
    (lambda () (guard-raw-request! (hasheq) '(#x31 1 0 0)))))
+
+(module+ test
+  (define bad-plan-args
+    (hasheq 'plan_json (jsexpr->string (hasheq 'segments (list (hasheq 'address "0x1000" 'data "AABB"))
+                  'expectedFingerprint "0000000000000000"))))
+  (check-false (hash-ref (call-tool "flashpilot_validate" bad-plan-args) 'ok))
+  (check-exn #rx"fingerprint"
+             (lambda () (call-tool "flashpilot_flash" bad-plan-args))))
