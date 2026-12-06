@@ -110,33 +110,29 @@
                     [exn:flashpilot:validation?
                      (lambda (e) (verify-abort "plan-invalid" (exn-message e)))])
       (read-flash-plan-json text)))
-  (define plan (uds-flash-hardening-plan hardening))
-  (define base-dir (plan-base-directory plan-path))
   (define loaded
-    (for/list ([seg (in-list (uds-flash-plan-segments plan))])
-      (if (and (uds-flash-segment-data seg) (not (null? (uds-flash-segment-data seg))))
-          seg
-          (with-handlers
-              ([exn:verify-abort? raise]
-               [exn:flashpilot:validation?
-                (lambda (e)
-                  (define message (exn-message e))
-                  (if (string-prefix? message "Flash plan segment file not found")
-                      (verify-abort "segment-unavailable" message)
-                      (verify-abort "plan-invalid" message)))])
-            (struct-copy uds-flash-segment seg
-                         [data (bytes->list
-                                (read-segment-file (uds-flash-segment-file seg)
-                                                   base-dir))])))))
-  (values hardening (struct-copy uds-flash-plan plan [segments loaded])))
+    (with-handlers
+        ([exn:flashpilot:validation?
+          (lambda (e)
+            (define message (exn-message e))
+            (if (string-prefix? message "Flash plan segment file not found")
+                (verify-abort "segment-unavailable" message)
+                (verify-abort "plan-invalid" message)))])
+      (resolve-plan-segments hardening (plan-base-directory plan-path))))
+  (values hardening loaded))
+
+(define (require-plan-preflight! hardening plan)
+  (define blocking (plan-blocking-errors (plan-preflight-issues hardening plan)))
+  (unless (null? blocking)
+    (verify-abort "plan-invalid" (plan-validation-issue-message (car blocking)))))
 
 (define (verify-plan-result plan-path)
   (define-values (hardening plan*) (load-plan plan-path))
-  (define issues (plan-validation-issues plan*))
+  (define issues (plan-preflight-issues hardening plan*))
   (define blocking (plan-blocking-errors issues))
   (define fingerprint (flash-plan-fingerprint (uds-flash-plan-segments plan*)))
   (define expected (uds-flash-hardening-expected-fingerprint hardening))
-  (define match (and expected (string-ci=? expected fingerprint)))
+  (define match (and expected (plan-fingerprint-matches? hardening plan*)))
   (hasheq 'ok (and (null? blocking) (if expected match #t))
           'file plan-path
           'error 'null
@@ -187,6 +183,7 @@
               (path->string bundled)
               plan-path))))
   (define-values (hardening plan*) (load-plan resolved))
+  (require-plan-preflight! hardening plan*)
   ;; Stream the audited workflow to the hosts as it happens; the final
   ;; result still arrives through the RPC completion.
   (define result
@@ -279,6 +276,7 @@
   (define-values (hardening plan*)
     (with-handlers ([exn:verify-abort? raise])
       (load-plan plan-path)))
+  (require-plan-preflight! hardening plan*)
   (define channel
     (make-doip-uds-channel host port tester ecu
                            #:reconnect-attempts reconnect-attempts

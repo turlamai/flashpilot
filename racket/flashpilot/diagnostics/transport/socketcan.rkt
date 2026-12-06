@@ -23,6 +23,11 @@
 
 (define pf-can 29)
 (define sock-raw 3)
+;; CAN_RAW protocol number: Linux 7.0 changed it from 0 to 1
+;; (uapi/linux/can.h; SOL_CAN_RAW stays 101 either way), so the number
+;; is resolved at runtime by probing one throwaway socket per
+;; candidate --- see resolve-can-raw-proto!.
+(define can-raw-proto-box (box #f))
 (define can-frame-size 16)
 (define canfd-frame-size 72)
 (define can-fd-max-data 64)
@@ -172,6 +177,23 @@
    (get-ffi-obj "strerror" lib (_fun _int -> _string/latin-1))))
 
 ;; ----------------------------------------------------------------------------
+;; CAN_RAW protocol resolution (Linux 7.0 changed 0 -> 1)
+;; ----------------------------------------------------------------------------
+
+(define (try-can-raw-proto! ffi n)
+  (define fd ((socketcan-ffi-socket ffi) pf-can sock-raw n))
+  (and (>= fd 0)
+       (begin ((socketcan-ffi-close ffi) fd) #t)))
+
+(define (resolve-can-raw-proto! ffi)
+  (or (unbox can-raw-proto-box)
+      (let ([proto (cond [(try-can-raw-proto! ffi 1) 1]
+                         [(try-can-raw-proto! ffi 0) 0]
+                         [else #f])])
+        (when proto (set-box! can-raw-proto-box proto))
+        proto)))
+
+;; ----------------------------------------------------------------------------
 ;; Lifecycle
 ;; ----------------------------------------------------------------------------
 
@@ -181,7 +203,12 @@
    (lambda ()
      (unless (unbox (socketcan-bus-fd-box bus))
        (define ffi (socketcan-ffi*))
-       (define fd ((socketcan-ffi-socket ffi) pf-can sock-raw 0))
+       (define can-raw (resolve-can-raw-proto! ffi))
+       (unless can-raw
+         (raise (exn:fail
+                 (format "SocketCAN: this kernel does not accept AF_CAN raw sockets.")
+                 (current-continuation-marks))))
+       (define fd ((socketcan-ffi-socket ffi) pf-can sock-raw can-raw))
        (when (< fd 0)
          (raise (exn:fail (format "SocketCAN: socket() failed (~a)."
                                   (last-errno-text ffi))

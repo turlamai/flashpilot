@@ -41,3 +41,23 @@
 (check-identity '("--version"))
 (check-identity '("-v"))
 (check-identity '("version"))
+
+;; Wrong fingerprints and overlapping ranges must fail before any transport.
+(define (check-rejected doc)
+  (define tmp (make-temporary-file "flashpilot-preflight-~a.json"))
+  (dynamic-wind
+    void
+    (lambda ()
+      (call-with-output-file tmp #:exists 'truncate
+        (lambda (out) (write-json doc out)))
+      (for ([cmd (in-list '("validate" "verify" "flash"))])
+        (define-values (out code) (run-cli (list cmd (path->string tmp))))
+        (check-equal? code 1 cmd)
+        (check-false (hash-ref (string->jsexpr out) 'ok) cmd)))
+    (lambda () (delete-file tmp))))
+
+(check-rejected (hasheq 'segments (list (hasheq 'address "0x1000" 'data "AABB"))
+                  'expectedFingerprint "0000000000000000"))
+(check-rejected
+ (hasheq 'segments (list (hasheq 'address "0x1000" 'data "AABB")
+                         (hasheq 'address "0x1001" 'data "CC"))))
