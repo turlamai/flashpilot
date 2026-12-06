@@ -198,8 +198,8 @@ jobs:
             echo "::error::UPDATE_ED25519_PRIVATE_KEY_B64 is required; refusing a release without a signed update manifest"
             exit 1
           }
-          BUILD="$(tr -d '[:space:]' < BUILD)"
-          [[ "$BUILD" =~ ^[1-9][0-9]*$ ]] || { echo "::error::BUILD must be a positive integer"; exit 1; }
+          BUILD="$(tr -d '[:space:]' < RELEASE-BUILD)"
+          [[ "$BUILD" =~ ^[1-9][0-9]*$ ]] || { echo "::error::RELEASE-BUILD must be a positive integer"; exit 1; }
           umask 077
           KEY_DER="$RUNNER_TEMP/update-ed25519-private.der"
           trap 'rm -f "$KEY_DER"' EXIT

@@ -1,7 +1,7 @@
 #lang racket/base
 ;; Real native window + actual loopback API smoke. Only synthetic ECU
 ;; traffic; no external network, physical ECU or user files.
-(require glaze/app glaze/webview
+(require glaze/app glaze/webview/main
          net/http-client net/url json racket/file racket/port racket/runtime-path
          racket/path)
 
