@@ -54,7 +54,7 @@ raco rivet acceptance
 ## 仓库特定规矩
 
 - Glaze 固定消费 `47bd2f09f5e21a1e9cfb34572f4d897f5a142944`（0.20.0），Waybill 固定消费 `9aee43188f6a6e3e2178e728d69cbf51aeb0dad4`。禁止漂移到 main；升级 pin 同步 CI、验收与发行。旧宿主 pin 只允许迁移验收使用，验收完成即删除。
-- 不得以 Racket/CLI 测试替代 GUI 交付证明。`racket scripts/glaze-package-smoke.rkt` 构建实际 Glaze 分发包，在独立空目录启动并验证 12 项仿真/API 与原生窗口证据。该 smoke 不等于完整用户交互、安装/更新或 HIL 验收；完整替代前保留既有验收门禁。
+- 不得以 Racket/CLI 测试替代 GUI 交付证明。`racket scripts/glaze-package-smoke.rkt` 从临时应用源码副本构建实际 Glaze 分发包，删除该副本并移动分发目录后，在独立空目录启动并验证 12 项仿真/API 与原生窗口证据。该 smoke 不等于完整用户交互、安装/更新或 HIL 验收；完整替代前保留既有验收门禁。
 - 站点 `site/` 为生成+手维护混合，改 guide 先改 `docs/` 再按 pages.yml 流程同步。
 
 ## 组合定位（Portfolio placement）
