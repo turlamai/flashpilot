@@ -44,8 +44,17 @@
                  (and (list? d) (pair? d) (eq? (car d) 'eddsa) (memq 'ed25519 d))))
     (error 'cli-manifest "expected an Ed25519 key"))
   key)
+;; The release workflow provisions DER OneAsymmetricKey; existing
+;; synthetic tests also use PKCS#8 PrivateKeyInfo. Decode either, never
+;; reinterpret an invalid or non-Ed25519 key as another signing algorithm.
 (define (read-ed25519-private-key path)
-  (checked-key (datum->pk-key (file->bytes path) 'PrivateKeyInfo (list libcrypto-factory)) #t))
+  (define raw (file->bytes path))
+  (define key
+    (for/or ([format (in-list '(OneAsymmetricKey PrivateKeyInfo))])
+      (with-handlers ([exn:fail? (lambda (_) #f)])
+        (checked-key (datum->pk-key raw format (list libcrypto-factory)) #t))))
+  (unless key (error 'cli-manifest "could not decode DER Ed25519 private key"))
+  key)
 (define (read-ed25519-public-key path)
   (checked-key (datum->pk-key (file->bytes path) 'SubjectPublicKeyInfo (list libcrypto-factory)) #f))
 
