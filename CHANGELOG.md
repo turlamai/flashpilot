@@ -22,6 +22,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Fixed
 
+- **SocketCAN transport could not open a bus on Linux 7.0 kernels** —
+  Linux 7.0 changed the `CAN_RAW` protocol number from 0 to 1
+  (uapi/linux/can.h; `SOL_CAN_RAW` stays 101), so
+  `socket(AF_CAN, SOCK_RAW, 0)` fails with `EPROTONOSUPPORT` on current
+  Ubuntu and hosted runners. The transport now resolves the number at
+  runtime by probing one throwaway socket per candidate (1 first, then
+  0) and caches it, matching the standalone `canbus` package.
 - **SocketCAN transport crashed on first bus open on Linux** — the FFI
   used the box form of `#:save-errno`, which `make-ffi-call` rejects
   on every current Racket (contract violation at library load), so no

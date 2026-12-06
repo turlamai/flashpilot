@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## 长期产品契约（2026-12-05，必读）
+
+每轮开发必须先阅读 [PRODUCT-CHARTER.md](PRODUCT-CHARTER.md)：Ethernet First / Transport Agnostic / Hardware Agnostic / Agent Native / Flashing First。按其范围、优先级、执行安全和 PR 评审规则选择及验收任务；不得擅自扩张为 CANoe、开发自有硬件或启动收费业务。Bootloader/OTA 仅保留长期技术协同方向。功能成熟前禁止讨论、设计或实施商业模式、定价、收费、付费版本、商业授权、支付、订阅、试用或付费门禁，不为其预留架构或开发任务；成熟后须由所有者另行提出才重新评估。真实 ECU 的安全授权、源码许可与发布验签不受影响。改变长期原则须所有者明确批准并版本化记录。现行家族质量优先政策与具体设计/交付门禁继续有效。
+
 ## 家族设计（必读入口）
 
 - 设计/UI 任务先加载 `tlai-product`，必读 `references/policy.md` 与 `references/design-standard.md`（理念、决策规则、UI 验收）。技能缺失时读取 ZCode 真源：macOS/Linux `~/Sync/ZCode/skills/tlai-product/`；Windows `D:/ZCode/skills/tlai-product/`。无法读取须报告规范未核验，不凭记忆跳过。
@@ -50,7 +54,6 @@ raco rivet acceptance
 
 - rivet 以固定提交消费，禁止漂移到 tag/main；升级 pin 须同时更新 CI、验收和本文件，并通过三平台打包交互。
 - 不得以 Racket/CLI 测试替代 GUI 交付证明；Windows、macOS、Linux 宿主都必须由 `raco rivet acceptance` 实际构建、打包并操作。
-- BenchPilot（ECU 试验台运行时）已于 2026-10-17 删除，其历史 issue/PR 与本产品无关，勿混淆。
 - 站点 `site/` 为生成+手维护混合，改 guide 先改 `docs/` 再按 pages.yml 流程同步。
 
 ## 组合定位（Portfolio placement）

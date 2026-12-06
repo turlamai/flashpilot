@@ -56,8 +56,12 @@ jobs:
         run: raco make host/main.rkt
       - name: Compile CLI
         run: raco make app/cli.rkt
+      - name: Install shared MCP transport (pinned)
+        run: raco pkg install --auto --no-docs --name mcp-stdio 'https://github.com/turlamai/mcp-stdio.git#daa11419a56ca9f8a49c6b1673306c0fe9301fdd'
       - name: Compile MCP server
         run: raco make app/mcp.rkt
+      - name: Test MCP real ECU safety boundary (hardware-free)
+        run: raco test app/mcp.rkt
       - name: Test (UDS/ISO-TP/flash plans/DTC/providers)
         run: raco test racket/flashpilot
       - name: Offline signed CLI update trust tests (no release secrets)

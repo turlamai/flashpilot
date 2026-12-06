@@ -17,7 +17,9 @@
 (provide (struct-out plan-validation-issue)
          plan-validation-issues
          plan-issues->json
-         plan-blocking-errors)
+         plan-blocking-errors
+         plan-fingerprint-matches?
+         plan-preflight-issues)
 
 (struct plan-validation-issue (severity message) #:transparent) ; severity: 'error | 'warning
 
@@ -80,3 +82,26 @@
   (for/list ([i (in-list issues)])
     (hasheq 'severity (symbol->string (plan-validation-issue-severity i))
             'message (plan-validation-issue-message i))))
+
+;; Execution preflight, unlike import lint, requires resolved nonempty
+;; image data. An absent expected fingerprint is still permitted for
+;; existing plans; this legacy fingerprint is not a security signature.
+(define (plan-fingerprint-matches? hardening plan)
+  (define expected (uds-flash-hardening-expected-fingerprint hardening))
+  (or (not expected)
+      (and (string? expected)
+           (regexp-match? #px"^[0-9a-fA-F]{16}$" expected)
+           (string-ci=? expected
+                        (flash-plan-fingerprint (uds-flash-plan-segments plan))))))
+
+(define (plan-preflight-issues hardening plan)
+  (append
+   (plan-validation-issues plan)
+   (for/list ([seg (in-list (uds-flash-plan-segments plan))]
+              [i (in-naturals 1)]
+              #:unless (pair? (uds-flash-segment-data seg)))
+     (plan-validation-issue 'error
+                            (format "Segment ~a has no resolved image bytes." i)))
+   (if (plan-fingerprint-matches? hardening plan)
+       '()
+       (list (plan-validation-issue 'error "Image fingerprint does not match expectedFingerprint.")))))

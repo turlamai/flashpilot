@@ -4,6 +4,8 @@
 
 Validate declarative ECU flash plans with a deterministic engine, CLI/MCP and native desktop hosts.
 
+MCP flashing is simulator-only until target-bound authorization exists. Real DoIP raw requests are restricted to ReadDataByIdentifier (0x22); use the operator-controlled CLI for real ECU programming.
+
 ## Availability
 
 The AGPL engine, CLI and MCP remain free, including CI use under the existing licence. Validated official engineering assets are planned; no paid edition is on sale.
