@@ -91,27 +91,26 @@ failing step named in the evidence; the run stops instead of guessing.
 会话过期以负响应呈现（通常 `0x7F`/`conditionsNotCorrect`），失败证据
 指明卡在哪个步骤；运行停止而不是猜。
 
-**Dangerous steps / 危险步骤** — DoIP transport does not automatically
-replay a programming request after an ambiguous send. This does not
-disable existing plan-level `onFail` transaction replay or configured
-erase polling; those are distinct engine policies and require review.
-Do not assume a failed request is safe to repeat without ECU-specific
-recovery evidence. DoIP 传输层不盲目重放结果未知的编程请求。现有计划层
-`onFail` 整事务重放与配置的擦除轮询属于独立引擎策略，并未因此禁用；
-应按 ECU 恢复证据审查，不能把失败等同于未执行。
+**Dangerous steps / 危险步骤** — The DoIP transport refuses automatic
+replay of programming requests after ambiguous delivery. The engine's
+`onFail` policy permits only one restart after explicit NRC 0x21 during
+the initial diagnostic session; it cannot replay security or programming
+operations. Configured erase polling and bounded TransferData block retries
+are separate engine policies and still require ECU-specific validation.
+Do not infer that a failed request was not executed.
+DoIP 传输层拒绝盲目重放结果未知的编程请求；引擎 `onFail` 仅允许初始
+诊断会话明确返回 NRC 0x21 时重启一次，禁止重放安全访问与编程事务。
+配置的擦除轮询和有界块重试属于独立引擎策略，仍需按 ECU 验证，
+不能将失败等同于未执行。
 
 **Reserved plan fields / 计划中的保留字段** — both are enforced now.
-`onFail`: `retry` replays the whole transaction once on a non-permanent
-failure, `resetAndRetry` adds a best-effort hard EcuReset first; the
-identity gate never replays (a wrong target is not touched twice).
+`onFail`: `retry` permits one restart only after the initial session request receives explicit NRC 0x21 (busyRepeatRequest). `resetAndRetry` additionally requires a positive reset response before that restart. Neither mode restarts after security access, vendor routines, erase, download or final reset; identity failures never replay.
 `powerGuard`: the engine polls the configured meter provider
 (`sim` constant or an external `command:` script reporting live mA)
 through erase and download; out-of-band current aborts permanently — a
 physical safety event is never blindly retried, and a plan without a
 provider does not enforce (no silent fake meters).
-**已执行字段**：两个都已生效。`onFail`——`retry` 在非永久性失败后整事
-务重放一次，`resetAndRetry` 先尽力硬复位；身份门失败永不重放（错误目
-标不被触碰第二次）。`powerGuard`——引擎在擦除与下载期间轮询所配
+**已执行字段**：两个都已生效。`onFail`——`retry` 仅允许初始会话收到明确 NRC 0x21 后重启一次；`resetAndRetry` 还要求复位正响应。安全访问、厂商例程、擦除、下载或最终复位后禁止整事务重放；身份门失败永不重放。`powerGuard`——引擎在擦除与下载期间轮询所配
 provider（`sim` 常量或外接 `command:` 脚本回读实时 mA）；电流越界永久
 中止——物理安全事件绝不盲目重试；未配 provider 的计划不执行（杜绝静
 默假表）。

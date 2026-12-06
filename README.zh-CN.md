@@ -34,6 +34,8 @@ DoIP 已真机验证（见支持矩阵）。下一道门：硬件 LIN 适配器�
 
 **已发布**：v0.2.0 交付 agent 优先 CLI 与三桌面宿主，覆盖 Windows x64、Linux x64/arm64 与 macOS arm64/x64——每平台 zip + SHA-256，另有汇总 SHA256SUMS，见 [Releases](https://github.com/turlamai/flashpilot/releases/latest)。双语用户手册：<https://flashpilot.jrtx.site/guide.html>。
 
+`onFail` 仅允许初始会话收到明确 NRC 0x21 时重启一次；`resetAndRetry` 还要求复位正响应。安全访问或编程开始后不自动重放整事务。
+
 ### 从源码运行 MCP
 
 在完成绑定目标的执行授权之前，MCP 刷写仅限仿真 ECU；真实 DoIP 原始请求仅允许 ReadDataByIdentifier（0x22）。真实刷写使用工程师操作的 CLI。未知传输类型会被拒绝，不会回退到仿真。
