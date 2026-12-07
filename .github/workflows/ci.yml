@@ -72,6 +72,8 @@ jobs:
         run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4'
       - name: Offline signed CLI update trust tests (no release secrets)
         run: raco test tests/update-policy-test.rkt
+      - name: Offline authenticated CLI download and publication tests
+        run: raco test app/cli-update-download.rkt
       - name: CLI identity contract tests (--version, exit codes)
         run: raco test tests/cli-test.rkt
       - name: Sign five synthetic CLI archives and reject wrong trust key

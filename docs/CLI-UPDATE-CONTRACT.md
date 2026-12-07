@@ -59,10 +59,11 @@ signs `update-manifest.json` with the `UPDATE_ED25519_PRIVATE_KEY_B64`
 secret (base64 DER — the exact form `read-ed25519-private-key` consumes;
 missing secret fails the release before anything is uploaded, so no
 unsigned feed can ship) and attaches it as a release asset alongside the
-archives. The round-trip verification inside the job uses the public half
-derived from the same release key — a placeholder until the real client
-trust root exists, which is why the feed is *published but not yet
-client-trusted*.
+archives. The release job requires an independently configured public trust root and checks that the private key matches it. The feed remains *not yet client-trusted* because installed clients do not embed that public root.
+
+## Explicit archive download boundary
+
+`app/cli-update-download.rkt` provides a framework-independent library boundary for future CLI integration. An explicit download action re-authenticates the original signed feed using a caller-supplied trusted key (production CLI must embed its independently authenticated root). It accepts only the eligible canonical CLI artifact, uses Waybill HTTPS transfer with signed length, SHA-256 and bounded time/size, checks the staged file again, and publishes its canonical versioned filename in an existing chosen directory without overwriting an existing path. Failed transfers remove staging; installation and executable replacement are out of scope. Offline tests inject a local synthetic byte stream; they do not claim live HTTPS or real extracted upgrade acceptance.
 
 ## Remaining release and CLI integration work
 
