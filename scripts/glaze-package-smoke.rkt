@@ -8,6 +8,10 @@
 (define-runtime-path root "..")
 (define-runtime-path version-file "../VERSION")
 (define-runtime-path evidence "../.glaze/acceptance/packaged")
+(define args (vector->list (current-command-line-arguments)))
+(define interactive? (equal? args '("--interactive-linux")))
+(unless (or (null? args) (and interactive? (eq? (system-type 'os) 'unix)))
+  (error 'package-smoke "expected no args or --interactive-linux on Linux"))
 (make-directory* evidence)
 (define tmp (make-temporary-file "flashpilot-package-smoke-~a" 'directory))
 (dynamic-wind
@@ -82,5 +86,52 @@
                            'launchWorkingDirectory "empty"
                            'scope "staged-source-isolation; build-time engine collection remains installed")
                    out)))
-   (displayln "[package-smoke] relocated packaged executable: all 16 checks passed"))
+   (displayln "[package-smoke] relocated packaged executable: all 16 checks passed")
+   (when interactive?
+     ;; Normal production launch, no test-only flag. Copy a separate user
+     ;; plan outside the deleted build source to exercise explicit path entry.
+     (define user-plans (build-path tmp "user-plans"))
+     (copy-directory/files (build-path root "examples") user-plans)
+     (define plan (build-path user-plans "plan.sim.json"))
+     (define interaction (build-path evidence "linux-interaction"))
+     (when (directory-exists? interaction) (delete-directory/files interaction))
+     (make-directory* interaction)
+     (define home (build-path tmp "isolated-home"))
+     (make-directory home)
+     (define env (environment-variables-copy (current-environment-variables)))
+     (environment-variables-set! env #"HOME" (path->bytes home))
+     (environment-variables-set! env #"XDG_CONFIG_HOME" (path->bytes home))
+     (environment-variables-set! env #"NO_AT_BRIDGE" #"0")
+     (call-with-output-file (build-path interaction "launch.log") #:exists 'truncate/replace
+       (lambda (log)
+         (parameterize ([current-directory cwd]
+                        [current-environment-variables env])
+           (define-values (child _stdout stdin _stderr)
+             (subprocess log #f 'stdout executable))
+           (close-output-port stdin)
+           (dynamic-wind
+             void
+             (lambda ()
+               (define-values (driver _out driver-in _err)
+                 (subprocess log #f 'stdout "/usr/bin/python3"
+                             (path->string (build-path root "scripts" "glaze-linux-interaction.py"))
+                             "--output" (path->string interaction)
+                             "--plan" (path->string plan)))
+               (close-output-port driver-in)
+               (unless (sync/timeout 170 driver)
+                 (subprocess-kill driver #t)
+                 (subprocess-wait driver)
+                 (error 'package-smoke "native interaction driver timed out"))
+               (unless (equal? (subprocess-status driver) 0)
+                 (error 'package-smoke "Linux native interaction failed: ~a"
+                        (subprocess-status driver))))
+             (lambda ()
+               (when (eq? (subprocess-status child) 'running)
+                 (subprocess-kill child #t))
+               (subprocess-wait child))))))
+     (define trace (call-with-input-file (build-path interaction "interaction-trace.json") read-json))
+     (unless (and (eq? #t (hash-ref trace 'completed #f))
+                  (= 6 (length (hash-ref trace 'actions '()))))
+       (error 'package-smoke "incomplete native interaction trace"))
+     (displayln "[package-smoke] six native Linux accessibility actions verified")))
  (lambda () (delete-directory/files tmp)))
