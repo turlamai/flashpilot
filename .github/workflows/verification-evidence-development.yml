@@ -30,7 +30,7 @@ jobs:
       - name: Install engine
         run: raco pkg install --auto --name flashpilot --link racket
       - name: Verify immutable evidence and failure recovery
-        run: raco test app/verification-evidence.rkt app/verification-save.rkt
+        run: raco test app/verification-evidence.rkt app/verification-save.rkt app/verification-session.rkt
       - name: Install pinned Glaze dialog adapter
         shell: bash
         run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'

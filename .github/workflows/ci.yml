@@ -47,7 +47,7 @@ jobs:
       - name: Standalone domain regression tests
         run: raco test tests/standalone-domain-test.rkt
       - name: Immutable offline verification evidence export
-        run: raco test app/verification-evidence.rkt app/verification-save.rkt
+        run: raco test app/verification-evidence.rkt app/verification-save.rkt app/verification-session.rkt
       - name: Install Rivet (pinned to the acceptance engine version)
         run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3'
       - name: Compile Rivet backend
