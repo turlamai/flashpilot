@@ -10,21 +10,46 @@
          glaze/events
          racket/runtime-path
          json
+         "verify.rkt"
          "../app/domain.rkt")
 
+;; Keep the resource directory private: glaze's generated packaging
+;; wrapper imports its own public-dir binding.
 (provide api event-bus)
 
 (define event-bus (make-event-bus))
-(define operation-lock (make-semaphore 1))
-
-(define (call-domain operation . args)
-  (call-with-semaphore
-   operation-lock
+;; The simulator starts its persistent CAN/ECU workers lazily. Execute
+;; every domain operation on this application-owned thread, never under
+;; the web server's per-connection custodian. A disconnected HTTP client
+;; must not kill the shared simulator or strand a response producer.
+;; The synchronous inbox also prevents an unbounded queued job backlog.
+(struct domain-job (operation args reply ready) #:transparent)
+(struct domain-failure (exception) #:transparent)
+(define domain-inbox (make-channel))
+(define domain-worker
+  (thread
    (lambda ()
-     (parameterize ([current-domain-event-sink
-                     (lambda (name data)
-                       (bus-broadcast! event-bus name (string->jsexpr data)))])
-       (string->jsexpr (apply operation args))))))
+     (let loop ()
+       (define job (channel-get domain-inbox))
+       (define reply
+         (with-handlers ([exn:fail? domain-failure])
+           (parameterize ([current-domain-event-sink
+                           (lambda (name data)
+                             (bus-broadcast! event-bus name (string->jsexpr data)))])
+             (string->jsexpr (apply (domain-job-operation job) (domain-job-args job))))))
+       ;; No reply-channel manager thread belongs to the HTTP custodian.
+       ;; Publishing into a box + semaphore remains nonblocking even when
+       ;; the original request has been abandoned.
+       (set-box! (domain-job-reply job) reply)
+       (semaphore-post (domain-job-ready job))
+       (loop)))))
+(define (call-domain operation . args)
+  (define reply (box #f))
+  (define ready (make-semaphore 0))
+  (channel-put domain-inbox (domain-job operation args reply ready))
+  (semaphore-wait ready)
+  (define result (unbox reply))
+  (if (domain-failure? result) (raise (domain-failure-exception result)) result))
 
 (define-api-routes api
   [(GET "api/health" #:returns GValue)
@@ -48,16 +73,65 @@
    (call-domain domain:flash-plan planPath)])
 
 (define-runtime-path public-dir "web")
+(define-runtime-path examples-dir "../examples")
 
 (module+ main
-  (define-values (_kind stop)
-    (run-app #:public-dir public-dir
-             #:api api
-             #:events event-bus
-             #:transport 'http
-             #:api-token #t
-             #:app-id "flashpilot"
-             #:title "FlashPilot"
-             #:width 1200
-             #:height 800))
-  (stop))
+  (define args (vector->list (current-command-line-arguments)))
+  (cond
+    [(and (= (length args) 2) (equal? (car args) "--verify"))
+     ;; CI launches the real distribution in this explicit simulator-only
+     ;; mode. It uses the same routes, assets and bundled examples.
+     (verify-host! api event-bus public-dir examples-dir
+                   (path->complete-path (cadr args)))]
+    [(null? args)
+     (define-values (_kind stop)
+       (run-app #:public-dir public-dir
+                #:api api
+                #:events event-bus
+                #:transport 'http
+                #:api-token #t
+                #:app-id "flashpilot"
+                #:title "FlashPilot"
+                #:width 1200
+                #:height 800))
+     (stop)]
+    [else (error 'flashpilot "expected no arguments or --verify OUTPUT-DIR")]))
+
+(module+ test
+  (require rackunit)
+  ;; Reproduce the HTTP lifecycle without opening a native window: the
+  ;; first caller and all resources owned by its custodian are destroyed.
+  ;; The application-owned simulator must still answer the next request.
+  (define first-request (make-custodian))
+  (define result
+    (parameterize ([current-custodian first-request])
+      (call-domain domain:bench-validate)))
+  (custodian-shutdown-all first-request)
+  (check-true (hash-ref result 'ok))
+  (define second-request (make-custodian))
+  (define report
+    (parameterize ([current-custodian second-request])
+      (call-domain domain:flash-plan
+                   (path->string (build-path examples-dir "plan.sim.json")))))
+  (custodian-shutdown-all second-request)
+  (check-true (hash-ref report 'ok))
+  (check-equal? (hash-ref report 'schema) "flashpilot.report/v1")
+  (check-true (pair? (hash-ref report 'steps)))
+  (check-true (hash-ref (call-domain domain:bench-validate) 'ok))
+
+  ;; An abandoned caller must not block delivery or poison the next job.
+  (define started (make-semaphore 0))
+  (define resume (make-semaphore 0))
+  (define abandoned (make-custodian))
+  (parameterize ([current-custodian abandoned])
+    (thread
+     (lambda ()
+       (call-domain (lambda ()
+                      (semaphore-post started)
+                      (semaphore-wait resume)
+                      "{\"ok\":true}")))))
+  (unless (sync/timeout 5 started)
+    (error 'test "domain worker did not receive abandoned job"))
+  (custodian-shutdown-all abandoned)
+  (semaphore-post resume)
+  (check-true (hash-ref (call-domain domain:bench-validate) 'ok)))

@@ -8,7 +8,7 @@
 ;; key ID; they must never trust a public key advertised by a remote feed.
 
 (require racket/string
-         rivet/distribution)
+         "cli-update-manifest.rkt")
 
 (provide flashpilot-update-application-id
          flashpilot-update-manifest-byte-limit
@@ -73,6 +73,6 @@
                              "signed CLI ZIP exceeds maximum download bytes"
                              "size" (update-artifact-size artifact))))
   ;; No caller is authorized to download or install as a consequence of
-  ;; previewing: an additional explicit action, a bounded Rivet download,
+  ;; previewing: an additional explicit action, a bounded authenticated download,
   ;; and platform-aware upgrade handoff are separate required steps.
   selected)
