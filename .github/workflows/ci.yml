@@ -74,6 +74,8 @@ jobs:
         run: raco test tests/update-policy-test.rkt
       - name: Offline authenticated CLI download and publication tests
         run: raco test app/cli-update-download.rkt
+      - name: Isolated generated trust root and real CLI command regression
+        run: raco test tests/cli-update-trust-integration-test.rkt
       - name: CLI identity contract tests (--version, exit codes)
         run: raco test tests/cli-test.rkt
       - name: Sign five synthetic CLI archives and reject wrong trust key
