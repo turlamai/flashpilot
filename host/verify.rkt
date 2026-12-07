@@ -70,6 +70,32 @@
                  (define-values (denied-status denied-doc)
                    (call-route port #f "/api/health"))
                  (record! "unauthenticated-api-denied" (regexp-match? #rx#" 401 " denied-status))
+                 ;; Exercise evidence before any verification has been
+                 ;; retained. None of these negative cases may open a dialog.
+                 (define-values (save-denied-status _save-denied)
+                   (call-route port #f "/api/evidence/save-verification"
+                               #:body (hasheq 'verificationId "1")))
+                 (record! "unauthenticated-evidence-save-denied"
+                          (regexp-match? #rx#" 401 " save-denied-status))
+                 (check-route port token "/api/evidence/save-verification"
+                              (hasheq 'verificationId "1") "save-before-verification-denied"
+                              (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
+                                               (equal? (hash-ref d 'status #f) "no-verification")
+                                               (eq? 'null (hash-ref d 'file #f)))))
+                 (define-values (bad-save-status bad-save)
+                   (call-route port token "/glaze/invoke"
+                               #:body (hasheq 'glz 1 'id "bad-save"
+                                              'path "api/evidence/save-verification"
+                                              'method "POST"
+                                              'args (hasheq 'verificationId (hasheq 'ok #t)
+                                                            'destination "forged.json"))))
+                 (record! "malformed-evidence-save-denied"
+                          (and (ok-status? bad-save-status)
+                               (hash? bad-save)
+                               (equal? (hash-ref bad-save 'id #f) "bad-save")
+                               (eq? #f (hash-ref bad-save 'ok #t))
+                               (equal? (hash-ref (hash-ref bad-save 'error (hasheq)) 'code #f)
+                                       "invalid-args")))
                  (check-route port token "/api/health" #f "simulator-health"
                               (lambda (d) (and (eq? #t (hash-ref d 'ok #f))
                                                (equal? (hash-ref d 'carrier #f) "glaze")
@@ -162,6 +188,6 @@
   (lambda (out) (write-json (hasheq 'scope "desktop-executable-window-and-loopback-api-smoke"
                                     'hardware "simulator-only"
                                     'checks (reverse checks)) out)))
-(unless (and (= (length checks) 17)
+(unless (and (= (length checks) 20)
              (andmap (lambda (c) (hash-ref c 'passed)) checks))
   (error 'verify "Glaze native window / API smoke failed")))
