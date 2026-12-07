@@ -78,6 +78,12 @@ jobs:
       - name: Install package
         run: raco pkg install --auto --name flashpilot --link racket
 
+      - name: Install carrier-independent CLI update dependencies
+        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4'
+      - name: Embed independently configured public update root
+        env:
+          UPDATE_ED25519_PUBLIC_KEY_B64: ${{ vars.UPDATE_ED25519_PUBLIC_KEY_B64 }}
+        run: racket scripts/embed-update-trust-root.rkt app/update-trust-root.rkt
       - name: Compile CLI
         run: raco make app/cli.rkt
 
@@ -235,7 +241,7 @@ jobs:
             echo ""
             echo "Standalone CLI archives — no Racket installation required. Run \`bin/flashpilot\` on Unix/macOS or \`bin/flashpilot.exe\` on Windows. Racket's platform-specific runtime library placement is preserved."
             echo ""
-            echo "Updates are manual: download the new archive and replace your installation; no in-app updater is bundled."
+            echo "Installation remains manual. Explicit update commands authenticate a local signed manifest and can download a verified archive; no automatic installation or replacement."
             echo ""
             echo "### Checksums (SHA-256)"
             echo '```'
