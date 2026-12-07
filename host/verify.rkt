@@ -3,7 +3,7 @@
 ;; traffic; no external network, physical ECU or user files.
 (require glaze/app glaze/webview/main
          net/http-client net/url json racket/file racket/port racket/runtime-path
-         racket/path)
+         racket/path racket/list)
 
 (provide verify-host!)
 
@@ -28,11 +28,13 @@
                    #:data (and body (jsexpr->bytes body))))
   (dynamic-wind void
                 (lambda ()
-                  ;; Missing routes may return a plain-text 404, not JSON.
-                  ;; The security-negative checks assert the status alone.
-                  (values status (if (regexp-match? #rx#" 200 " status)
-                                     (read-json in)
-                                     #f)))
+                  ;; A 200 response is not necessarily JSON: unknown HTTP
+                  ;; paths can fall through to the SPA's static index.
+                  (values status
+                          (and (regexp-match? #rx#" 200 " status)
+                               (for/or ([h (in-list headers)])
+                                 (regexp-match? #px#"(?i:^content-type:[ ]*application/json(?:[; ]|$))" h))
+                               (read-json in))))
                 (lambda () (close-input-port in))))
 (define (ok-status? status) (regexp-match? #rx#" 200 " status))
 (define (check-route port token path body name pred)
@@ -91,9 +93,36 @@
                  (check-route port token "/api/simulator/execute" (hasheq 'planPath missing) "simulation-failure-evidence"
                               (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
                                                (equal? (hash-ref d 'steps #f) '()))))
-                 (define-values (no-route-status no-route-doc)
-                   (call-route port token "/api/flash/remote" #:body (hasheq)))
-                 (record! "real-execution-route-absent" (regexp-match? #rx#" 404 " no-route-status)))
+                 ;; Assert the exact exposed API allowlist, not the HTTP
+                 ;; status of a missing static path. Then exercise GLZ1's
+                 ;; authenticated dispatcher against the absent real route.
+                 (define-values (hello-status hello)
+                   (call-route port token "/glaze/hello"))
+                 (define expected-routes
+                   (list (hasheq 'method "GET" 'path "/api/health")
+                         (hasheq 'method "POST" 'path "/api/bench/status")
+                         (hasheq 'method "POST" 'path "/api/bench/validate")
+                         (hasheq 'method "POST" 'path "/api/bench/dtc-read")
+                         (hasheq 'method "POST" 'path "/api/plan/verify")
+                         (hasheq 'method "POST" 'path "/api/simulator/execute")))
+                 (define actual-routes
+                   (and (hash? hello) (hash-ref hello 'routes #f)))
+                 (define-values (bridge-status denied)
+                   (call-route port token "/glaze/invoke"
+                               #:body (hasheq 'glz 1 'id "deny-remote"
+                                              'path "api/flash/remote"
+                                              'method "POST" 'args (hasheq))))
+                 (record! "real-execution-route-absent"
+                          (and (ok-status? hello-status)
+                               (list? actual-routes)
+                               (= (length actual-routes) (length expected-routes))
+                               (andmap (lambda (r) (member r actual-routes)) expected-routes)
+                               (ok-status? bridge-status)
+                               (hash? denied)
+                               (equal? (hash-ref denied 'id #f) "deny-remote")
+                               (eq? #f (hash-ref denied 'ok #t))
+                               (equal? (hash-ref (hash-ref denied 'error (hasheq)) 'code #f)
+                                       "unknown-command"))))
                (lambda () (webview-close wv))))))
 (void (stop))
 (call-with-output-file report-path #:exists 'truncate/replace
