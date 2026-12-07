@@ -54,17 +54,35 @@
           (apply system*/exit-code path argv)
           (apply system*/exit-code racket-exe (path->string path) argv))))
   (values status (get-output-string out) (get-output-string err)))
-;; raco exe/distribute can preserve read-only file attributes on Windows.
-;; Match the release script's chmod u+w and normalize only our disposable
-;; tree before removing it. Never follow a symlink outside the sandbox.
+;; The released Windows ZIP smoke already uses PowerShell's native
+;; Remove-Item -LiteralPath -Recurse -Force. Racket's recursive delete
+;; failed after relocation with win_err=5 even after permission changes.
+;; Use the same native cleanup for our disposable package tree, with
+;; bounded retries for transient DLL/scanner locks. Never suppress failure.
 (define (remove-disposable-tree! p)
   (when (directory-exists? p)
-    (when (eq? (system-type 'os) 'windows)
-      (for ([child (in-directory p)])
-        (unless (link-exists? child)
-          (file-or-directory-permissions
-           child (bitwise-ior #o200 (file-or-directory-permissions child 'bits))))))
-    (delete-directory/files p)))
+    (cond
+      [(eq? (system-type 'os) 'windows)
+       (define ps (or (find-executable-path "pwsh.exe")
+                      (find-executable-path "powershell.exe")
+                      (error 'cli-update-test "PowerShell not found for package cleanup")))
+       (define environment (environment-variables-copy (current-environment-variables)))
+       (environment-variables-set! environment #"FLASH_PILOT_TEST_CLEANUP"
+                                   (path->bytes (path->complete-path p)))
+       (define status
+         (parameterize ([current-environment-variables environment]
+                        [current-directory root])
+           (system*/exit-code
+            ps "-NoProfile" "-NonInteractive" "-Command"
+            (string-append
+             "$p = $env:FLASH_PILOT_TEST_CLEANUP; "
+             "for ($i=0; $i -lt 8; $i++) { "
+             "try { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop }; "
+             "if (-not (Test-Path -LiteralPath $p)) { exit 0 } } "
+             "catch { if ($i -eq 7) { Write-Error $_; exit 1 } }; Start-Sleep -Milliseconds 250 }; exit 1"))))
+       (unless (and (zero? status) (not (directory-exists? p)))
+         (error 'cli-update-test "disposable Windows package cleanup failed: ~a" p))]
+      [else (delete-directory/files p)])))
 (define (invoke args #:key-env [value #f])
   (define-values (status stdout stderr)
     (run (or packaged-cli cli) args #:key-env value #:native? (and packaged-cli #t)))
@@ -176,5 +194,9 @@
     (check-false (hash-ref package-current-doc 'available))
     (check-equal? (directory-list output) '())
     ;; No release trust material in the checkout was modified.
-    (check-equal? (file->bytes (build-path root "app" "update-trust-root.rkt")) initial))
-  (lambda () (remove-disposable-tree! sandbox)))
+    (check-equal? (file->bytes (build-path root "app" "update-trust-root.rkt")) initial)
+    (displayln "[update-package] native signature and rejection assertions completed")
+    (flush-output))
+  (lambda ()
+    (remove-disposable-tree! sandbox)
+    (displayln "[update-package] disposable source and distribution removed")))
