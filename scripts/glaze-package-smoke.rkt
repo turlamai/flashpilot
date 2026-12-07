@@ -9,9 +9,10 @@
 (define-runtime-path version-file "../VERSION")
 (define-runtime-path evidence "../.glaze/acceptance/packaged")
 (define args (vector->list (current-command-line-arguments)))
-(define interactive? (equal? args '("--interactive-linux")))
-(unless (or (null? args) (and interactive? (eq? (system-type 'os) 'unix)))
-  (error 'package-smoke "expected no args or --interactive-linux on Linux"))
+(define platform (case (system-type 'os) [(unix) "linux"] [(windows) "windows"] [(macosx) "macos"] [else "unsupported"]))
+(define interactive? (equal? args (list (string-append "--interactive-" platform))))
+(unless (or (null? args) (and interactive? (not (equal? platform "unsupported"))))
+  (error 'package-smoke "expected no args or platform-specific --interactive flag"))
 (make-directory* evidence)
 (define tmp (make-temporary-file "flashpilot-package-smoke-~a" 'directory))
 (dynamic-wind
@@ -93,7 +94,7 @@
      (define user-plans (build-path tmp "user-plans"))
      (copy-directory/files (build-path root "examples") user-plans)
      (define plan (build-path user-plans "plan.sim.json"))
-     (define interaction (build-path evidence "linux-interaction"))
+     (define interaction (build-path evidence (string-append platform "-interaction")))
      (when (directory-exists? interaction) (delete-directory/files interaction))
      (make-directory* interaction)
      (define home (build-path tmp "isolated-home"))
@@ -112,18 +113,32 @@
            (dynamic-wind
              void
              (lambda ()
+               (define driver-args
+                 (case (system-type 'os)
+                   [(unix)
+                    (list "/usr/bin/python3"
+                          (path->string (build-path root "scripts" "glaze-linux-interaction.py"))
+                          "--output" (path->string interaction) "--plan" (path->string plan))]
+                   [(windows)
+                    (list (or (find-executable-path "pwsh.exe") (error 'package-smoke "pwsh unavailable"))
+                          "-NoProfile" "-NonInteractive" "-File"
+                          (path->string (build-path root "scripts" "glaze-windows-interaction.ps1"))
+                          "-AppPid" (number->string (subprocess-pid child))
+                          "-Output" (path->string interaction) "-Plan" (path->string plan))]
+                   [(macosx)
+                    (list "/usr/bin/swift"
+                          (path->string (build-path root "scripts" "glaze-macos-interaction.swift"))
+                          (number->string (subprocess-pid child))
+                          (path->string interaction) (path->string plan))]))
                (define-values (driver _out driver-in _err)
-                 (subprocess log #f 'stdout "/usr/bin/python3"
-                             (path->string (build-path root "scripts" "glaze-linux-interaction.py"))
-                             "--output" (path->string interaction)
-                             "--plan" (path->string plan)))
+                 (apply subprocess log #f 'stdout driver-args))
                (close-output-port driver-in)
-               (unless (sync/timeout 170 driver)
+               (unless (sync/timeout 240 driver)
                  (subprocess-kill driver #t)
                  (subprocess-wait driver)
                  (error 'package-smoke "native interaction driver timed out"))
                (unless (equal? (subprocess-status driver) 0)
-                 (error 'package-smoke "Linux native interaction failed: ~a"
+                 (error 'package-smoke "native interaction failed: ~a"
                         (subprocess-status driver))))
              (lambda ()
                (when (eq? (subprocess-status child) 'running)
@@ -133,5 +148,5 @@
      (unless (and (eq? #t (hash-ref trace 'completed #f))
                   (= 6 (length (hash-ref trace 'actions '()))))
        (error 'package-smoke "incomplete native interaction trace"))
-     (displayln "[package-smoke] six native Linux accessibility actions verified")))
+     (printf "[package-smoke] six native ~a accessibility actions verified~n" platform)))
  (lambda () (delete-directory/files tmp)))
