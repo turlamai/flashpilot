@@ -25,6 +25,8 @@
 (provide current-domain-event-sink current-fixtures-directory domain:bench-status
          domain:bench-validate
          domain:verify-plan
+         domain:fixture-catalog
+         domain:verify-fixture
          domain:flash-plan
          domain:flash-plan-remote
          domain:dtc-read)
@@ -53,6 +55,46 @@
     (define dir ((current-fixtures-directory)))
     (and (path-string? dir) (directory-exists? dir)
          (path->string (if (path? dir) dir (string->path dir))))))
+
+;; Only named, product-shipped fixtures appear in the catalog. Do not
+;; enumerate a user directory or turn an arbitrary identifier into a path.
+;; The negative fixture is deliberately broken, for verification training.
+(define fixture-specs
+  (list (list "sim-can" "plan.sim.json" "CAN simulator" "valid")
+        (list "sim-can-fd" "plan.sim-fd.json" "CAN FD simulator" "valid")
+        (list "sim-missing-image" "plan.sim-missing-image.json"
+              "Missing image (negative example)" "segment-unavailable")))
+
+(define (fixture-file dir spec)
+  (and dir
+       (let ([p (build-path dir (cadr spec))])
+         (and (not (link-exists? p))
+              (file-exists? p)
+              (path->string (path->complete-path p))))))
+
+(define (domain:fixture-catalog)
+  (define dir (bundled-fixtures-dir))
+  (jsexpr->string
+   (hasheq 'ok #t 'mode "simulator"
+           'fixtures
+           (for/list ([spec (in-list fixture-specs)])
+             (hasheq 'id (car spec) 'file (cadr spec)
+                     'label (caddr spec) 'expected (cadddr spec)
+                     'available (and (fixture-file dir spec) #t))))))
+
+(define (domain:verify-fixture id)
+  (define spec (assoc id fixture-specs))
+  (define path (and spec (fixture-file (bundled-fixtures-dir) spec)))
+  (cond
+    [path
+     (jsexpr->string
+      (hash-set (string->jsexpr (domain:verify-plan path)) 'fixtureId id))]
+    [else
+     (jsexpr->string
+      (hasheq 'ok #f 'fixtureId id 'file 'null 'findings '()
+              'error (hasheq 'kind (if spec "fixture-unavailable" "fixture-unknown")
+                             'message (if spec "Bundled fixture is unavailable."
+                                          "Unknown bundled fixture identifier."))))]))
 
 (define (domain:bench-status)
   (jsexpr->string

@@ -79,7 +79,20 @@
                                                (eq? #t (hash-ref d 'ready #f)))))
                  (check-route port token "/api/bench/validate" (hasheq) "bench-validation"
                               (lambda (d) (eq? #t (hash-ref d 'ok #f))))
-                 (check-route port token "/api/plan/verify" (hasheq 'planPath plan) "verify-fixture"
+                 (check-route port token "/api/fixtures/catalog" (hasheq) "fixture-catalog"
+                              (lambda (d)
+                                (define entries (hash-ref d 'fixtures '()))
+                                (and (equal? (map (lambda (x) (hash-ref x 'id #f)) entries)
+                                             '("sim-can" "sim-can-fd" "sim-missing-image"))
+                                     (andmap (lambda (x) (eq? #t (hash-ref x 'available #f))) entries))))
+                 (check-route port token "/api/fixtures/verify" (hasheq 'fixtureId "sim-can") "verify-fixture"
+                              (lambda (d) (and (eq? #t (hash-ref d 'ok #f))
+                                               (equal? (hash-ref d 'fixtureId #f) "sim-can"))))
+                 (check-route port token "/api/fixtures/verify" (hasheq 'fixtureId "../plan.sim.json") "fixture-id-traversal-denied"
+                              (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
+                                               (equal? (hash-ref (hash-ref d 'error (hasheq)) 'kind #f)
+                                                       "fixture-unknown"))))
+                 (check-route port token "/api/plan/verify" (hasheq 'planPath plan) "verify-explicit-path"
                               (lambda (d) (eq? #t (hash-ref d 'ok #f))))
                  (check-route port token "/api/plan/verify" (hasheq 'planPath missing) "unreadable-plan-recovery"
                               (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
@@ -103,6 +116,8 @@
                          (hasheq 'method "POST" 'path "/api/bench/status")
                          (hasheq 'method "POST" 'path "/api/bench/validate")
                          (hasheq 'method "POST" 'path "/api/bench/dtc-read")
+                         (hasheq 'method "POST" 'path "/api/fixtures/catalog")
+                         (hasheq 'method "POST" 'path "/api/fixtures/verify")
                          (hasheq 'method "POST" 'path "/api/plan/verify")
                          (hasheq 'method "POST" 'path "/api/simulator/execute")))
                  (define actual-routes
@@ -129,6 +144,6 @@
   (lambda (out) (write-json (hasheq 'scope "desktop-executable-window-and-loopback-api-smoke"
                                     'hardware "simulator-only"
                                     'checks (reverse checks)) out)))
-(unless (and (= (length checks) 12)
+(unless (and (= (length checks) 15)
              (andmap (lambda (c) (hash-ref c 'passed)) checks))
   (error 'verify "Glaze native window / API smoke failed")))

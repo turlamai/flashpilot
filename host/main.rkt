@@ -64,6 +64,12 @@
   [(POST "api/bench/dtc-read" #:returns GValue)
    (dtcRead)
    (call-domain domain:dtc-read)]
+  [(POST "api/fixtures/catalog" #:returns GValue)
+   (fixtureCatalog)
+   (call-domain domain:fixture-catalog)]
+  [(POST "api/fixtures/verify" #:returns GValue)
+   (verifyFixture [fixtureId GString])
+   (call-domain domain:verify-fixture fixtureId)]
   [(POST "api/plan/verify" #:returns GValue)
    (verifyPlan [planPath GString])
    (call-domain domain:verify-plan planPath)]
