@@ -5,17 +5,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FlashPilot — Agent 原生的 ECU 刷写</title>
-    <meta name="description" content="FlashPilot：AGPL 引擎免费、为编码 agent 与 CI 而生的声明式 ECU 刷写工具。身份门、指纹门、电源守卫三道门禁，flashpilot.report/v1 审计证据链，四级证据矩阵诚实标注支持边界——DoIP 已在参考 ECU 上真机验证。UDS over CAN（ISO-TP）/ DoIP / LIN。">
+    <meta name="description" content="FlashPilot：以太网优先、面向编码 Agent 与 CI 的声明式 ECU 刷写工具（AGPL 引擎）。身份门、指纹门、电源守卫三道门禁，flashpilot.report/v1 审计证据链，四级证据矩阵诚实标注支持边界——DoIP 已在参考 ECU 上真机验证。UDS over CAN（ISO-TP）/ DoIP / LIN。">
     <link rel="canonical" href="https://flashpilot.jrtx.site/">
     <meta name="theme-color" content="#D97757">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="FlashPilot">
     <meta property="og:title" content="FlashPilot — Agent-native ECU flashing">
-    <meta property="og:description" content="A declarative ECU flashing tool with a free AGPL engine, built for coding agents and CI: identity, fingerprint and power-guard gates, flashpilot.report/v1 audit evidence, and a four-level evidence matrix that states the support boundary honestly — DoIP verified on a real reference ECU. UDS over CAN (ISO-TP) / DoIP / LIN.">
+    <meta property="og:description" content="An Ethernet-first declarative ECU flashing tool with an AGPL engine, built for coding agents and CI: identity, fingerprint and power-guard gates, flashpilot.report/v1 audit evidence, and a four-level evidence matrix that states the support boundary honestly — DoIP verified on a real reference ECU. UDS over CAN (ISO-TP) / DoIP / LIN.">
     <meta property="og:url" content="https://flashpilot.jrtx.site/">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="FlashPilot — Agent-native ECU flashing">
-    <meta name="twitter:description" content="A declarative ECU flashing tool with a free AGPL engine, built for coding agents and CI: identity, fingerprint and power-guard gates, flashpilot.report/v1 audit evidence, and a four-level evidence matrix that states the support boundary honestly — DoIP verified on a real reference ECU. UDS over CAN (ISO-TP) / DoIP / LIN.">
+    <meta name="twitter:description" content="An Ethernet-first declarative ECU flashing tool with an AGPL engine, built for coding agents and CI: identity, fingerprint and power-guard gates, flashpilot.report/v1 audit evidence, and a four-level evidence matrix that states the support boundary honestly — DoIP verified on a real reference ECU. UDS over CAN (ISO-TP) / DoIP / LIN.">
 
     <!-- Theme + language pre-paint: apply before first paint, no flash.
          Storage keys carry forward from the previous flashpilot homepage. -->
@@ -104,7 +104,7 @@
                     </div>
                     <a class="kit-btn kit-btn--secondary" href="guide.html" data-i18n="hero.source">查看使用手册</a>
                 </div>
-                <p class="hero-availability" data-i18n="hero.availability">免费工程预览 · 三平台 CLI 压缩包 · 实物刷写须独立验证目标、适配器与恢复流程</p>
+                <p class="hero-availability" data-i18n="hero.availability">工程预览 · 三平台 CLI 压缩包 · 实物刷写须独立验证目标、适配器与恢复流程</p>
             </div>
         </section>
 
@@ -117,13 +117,13 @@
                 <div class="kit-grid kit-grid--3" style="margin-top: 44px;">
                     <div class="kit-card">
                         <span class="kit-card-icon emoji">💰</span>
-                        <h3 data-i18n="w1-title">授权费是旧时代的税</h3>
-                        <p data-i18n="w1-body">刷写是工程活，不该按席位订阅。FlashPilot 免授权费，从开发机到 CI 到产线，想跑多少跑多少。</p>
+                        <h3 data-i18n="w1-title">以太网优先，兼容现有传输</h3>
+                        <p data-i18n="w1-body">优先深化 UDS over DoIP；保留 CAN、CAN FD 与 LIN 的已验证能力。实际设备兼容性以支持与证据矩阵为准。</p>
                     </div>
                     <div class="kit-card">
                         <span class="kit-card-icon emoji">🤖</span>
-                        <h3 data-i18n="w2-title">GUI 和 COM API，agent 开不动</h3>
-                        <p data-i18n="w2-body">上一代工具的自动化入口是 COM API 和 GUI 宏——agent 的母语是命令行。无常驻进程的 CLI、确定性 JSON 输出，一条命令跑完整条烧录链。</p>
+                        <h3 data-i18n="w2-title">同一工程流程面向 Agent 与 CI</h3>
+                        <p data-i18n="w2-body">通过 CLI 与 MCP 校验计划、运行模拟流程并读取结构化结果；真实设备操作遵守独立授权和资格门禁。</p>
                     </div>
                     <div class="kit-card">
                         <span class="kit-card-icon emoji">🔍</span>
@@ -280,8 +280,8 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
                 <ul class="roadmap-list">
                     <li><strong>M1</strong><span data-i18n="rm1">✅ v0.2.0 刷写核心已交付：身份门、flash 报告、强制 powerGuard、复位后确认门、恢复语义、MCP server、ODX 导入与 LIN / CAN FD（仿真）</span></li>
                     <li><strong>M2</strong><span data-i18n="rm2">✅ DoIP 真机验证完成：完整闭环在参考 ECU 上连续两次复现（issue #4）</span></li>
-                    <li><strong>M3</strong><span data-i18n="rm3">硬件 LIN 适配器：PLIN / Kvaser（planned）</span></li>
-                    <li><strong>M4</strong><span data-i18n="rm4">PCAN FD：等待硬件验证（planned）</span></li>
+                    <li><strong>M3</strong><span data-i18n="rm3">DoIP 可靠性、异常恢复与目标调度（规划优先项）</span></li>
+                    <li><strong>M4</strong><span data-i18n="rm4">CAN / CAN FD 兼容与适配器验证按需求推进；硬件 LIN 非近期重点（规划）</span></li>
                     <li><strong>M5</strong><span data-i18n="rm5">烧录计划库：常见 OEM / 供应商场景开箱即用</span></li>
                 </ul>
             </div>
@@ -293,7 +293,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
                 <span class="kit-kicker" data-i18n="adoption.kicker">开始使用</span>
                 <h2 class="kit-h2" data-i18n="adoption.title">从一次有效使用开始。</h2>
                 <div class="kit-prose adoption-prose">
-                    <p class="adoption-status" data-i18n="adoption.status">工程预览。AGPL 引擎、CLI 与 MCP 继续按现有许可证使用；当前聚焦真实设备的刷写、失败与恢复验证，不规划收费版。</p>
+                    <p class="adoption-status" data-i18n="adoption.status">工程预览。AGPL 引擎、CLI 与 MCP 继续按现有许可证使用；当前聚焦真实设备的刷写、失败与恢复验证。</p>
                     <p data-i18n="adoption.p1">桌面源码和预览路径面向 macOS、Windows、Linux。发布压缩包不表示所有适配器、ECU 和总线均已合格。</p>
                 </div>
                 <div class="kit-steps" style="margin-top: 36px;">
@@ -366,11 +366,11 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
   "__meta__": {
     "zh": {
       "title": "FlashPilot — Agent 原生的 ECU 刷写",
-      "description": "FlashPilot：AGPL 引擎免费、为编码 agent 与 CI 而生的声明式 ECU 刷写工具。身份门、指纹门、电源守卫三道门禁，flashpilot.report/v1 审计证据链，四级证据矩阵诚实标注支持边界——DoIP 已在参考 ECU 上真机验证。UDS over CAN（ISO-TP）/ DoIP / LIN。"
+      "description": "FlashPilot：以太网优先、面向编码 Agent 与 CI 的声明式 ECU 刷写工具（AGPL 引擎）。身份门、指纹门、电源守卫三道门禁，flashpilot.report/v1 审计证据链，四级证据矩阵诚实标注支持边界——DoIP 已在参考 ECU 上真机验证。UDS over CAN（ISO-TP）/ DoIP / LIN。"
     },
     "en": {
       "title": "FlashPilot — Agent-native ECU flashing",
-      "description": "A declarative ECU flashing tool with a free AGPL engine, built for coding agents and CI: identity, fingerprint and power-guard gates, flashpilot.report/v1 audit evidence, and a four-level evidence matrix that states the support boundary honestly — DoIP verified on a real reference ECU. UDS over CAN (ISO-TP) / DoIP / LIN."
+      "description": "An Ethernet-first declarative ECU flashing tool with an AGPL engine, built for coding agents and CI: identity, fingerprint and power-guard gates, flashpilot.report/v1 audit evidence, and a four-level evidence matrix that states the support boundary honestly — DoIP verified on a real reference ECU. UDS over CAN (ISO-TP) / DoIP / LIN."
     }
   },
   "zh": {
@@ -385,7 +385,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "hero-title": "让 ECU 刷写有计划、有证据、可追溯。",
     "hero-lede": "用声明式 flash plan 描述刷写流程，在模拟 ECU 上先校验计划，再按已验证的硬件边界执行。身份、镜像指纹、电源守卫与审计报告帮助发现错误，失败后依照计划和台架规程恢复。",
     "hero.source": "查看使用手册",
-    "hero.availability": "免费工程预览 · 三平台 CLI 压缩包 · 实物刷写须独立验证目标、适配器与恢复流程",
+    "hero.availability": "工程预览 · 三平台 CLI 压缩包 · 实物刷写须独立验证目标、适配器与恢复流程",
     "dl.mac": "macOS 版",
     "dl.win": "Windows 版",
     "dl.linux": "Linux 版",
@@ -393,10 +393,10 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "dl.note": "请按系统与架构选择已发布压缩包；先使用模拟 ECU。",
     "why.kicker": "动机",
     "why-title": "为什么做 FlashPilot",
-    "w1-title": "授权费是旧时代的税",
-    "w1-body": "刷写是工程活，不该按席位订阅。FlashPilot 免授权费，从开发机到 CI 到产线，想跑多少跑多少。",
-    "w2-title": "GUI 和 COM API，agent 开不动",
-    "w2-body": "上一代工具的自动化入口是 COM API 和 GUI 宏——agent 的母语是命令行。无常驻进程的 CLI、确定性 JSON 输出，一条命令跑完整条烧录链。",
+    "w1-title": "以太网优先，兼容现有传输",
+    "w1-body": "优先深化 UDS over DoIP；保留 CAN、CAN FD 与 LIN 的已验证能力。实际设备兼容性以支持与证据矩阵为准。",
+    "w2-title": "同一工程流程面向 Agent 与 CI",
+    "w2-body": "通过 CLI 与 MCP 校验计划、运行模拟流程并读取结构化结果；真实设备操作遵守独立授权和资格门禁。",
     "w3-title": "失败不该是一句报错",
     "w3-body": "FlashPilot 提供有界、带指纹、可审计的失败证据，agent 可以分析故障并建议恢复步骤；真实 ECU 的破坏性恢复必须经过独立授权。",
     "design.kicker": "原则",
@@ -447,12 +447,12 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "roadmap-title": "路线图",
     "rm1": "✅ v0.2.0 刷写核心已交付：身份门、flash 报告、强制 powerGuard、复位后确认门、恢复语义、MCP server、ODX 导入与 LIN / CAN FD（仿真）",
     "rm2": "✅ DoIP 真机验证完成：完整闭环在参考 ECU 上连续两次复现（issue #4）",
-    "rm3": "硬件 LIN 适配器：PLIN / Kvaser（planned）",
-    "rm4": "PCAN FD：等待硬件验证（planned）",
+    "rm3": "DoIP 可靠性、异常恢复与目标调度（规划优先项）",
+    "rm4": "CAN / CAN FD 兼容与适配器验证按需求推进；硬件 LIN 非近期重点（规划）",
     "rm5": "烧录计划库：常见 OEM / 供应商场景开箱即用",
     "adoption.kicker": "开始使用",
     "adoption.title": "从一次有效使用开始。",
-    "adoption.status": "工程预览。AGPL 引擎、CLI 与 MCP 继续按现有许可证使用；当前聚焦真实设备的刷写、失败与恢复验证，不规划收费版。",
+    "adoption.status": "工程预览。AGPL 引擎、CLI 与 MCP 继续按现有许可证使用；当前聚焦真实设备的刷写、失败与恢复验证。",
     "adoption.p1": "桌面源码和预览路径面向 macOS、Windows、Linux。发布压缩包不表示所有适配器、ECU 和总线均已合格。",
     "adoption.s1": "先阅读手册，选择随库提供的模拟器和示例计划。",
     "adoption.s2": "先在不接触真实设备的情况下验证计划，检查确定性输出、失败状态和日志。",
@@ -492,7 +492,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "hero-title": "Make ECU flashing planned, evidenced and traceable.",
     "hero-lede": "Describe the flashing workflow in a declarative flash plan, validate it against a simulated ECU first, then use qualified hardware only. Identity, image fingerprints, power guards and audit reports help detect errors; recover according to the plan and bench procedure.",
     "hero.source": "Read the manual",
-    "hero.availability": "Free engineering preview · CLI archives for three platforms · Physical flashing requires target, adapter and recovery qualification",
+    "hero.availability": "Engineering preview · CLI archives for three platforms · Physical flashing requires target, adapter and recovery qualification",
     "dl.mac": "For macOS",
     "dl.win": "For Windows",
     "dl.linux": "For Linux",
@@ -500,10 +500,10 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "dl.note": "Choose a published archive for your OS and architecture; start with the simulated ECU.",
     "why.kicker": "Motivation",
     "why-title": "Why FlashPilot",
-    "w1-title": "Per-seat licenses are an old-era tax",
-    "w1-body": "Flashing is engineering work, not a subscription. FlashPilot is license-free — dev machine, CI, or production line, run it as much as you want.",
-    "w2-title": "GUIs and COM APIs are a dead end for agents",
-    "w2-body": "The previous generation automates through COM APIs and GUI macros — but an agent's native tongue is the command line. One resident-free CLI with deterministic JSON output runs the whole flashing chain in a single command.",
+    "w1-title": "Ethernet first, existing transports retained",
+    "w1-body": "Prioritize UDS over DoIP while retaining existing qualified CAN, CAN FD and LIN capabilities. Consult the support and evidence matrix for actual device compatibility.",
+    "w2-title": "One engineering workflow for agents and CI",
+    "w2-body": "Use the CLI and MCP to validate plans, run simulations and read structured results; physical-device operations require independent authorization and qualification.",
     "w3-title": "Failure should be more than one error line",
     "w3-body": "FlashPilot produces bounded, fingerprinted, auditable failure evidence. Agents can analyze failures and propose recovery; destructive recovery on a physical ECU requires independent authorization.",
     "design.kicker": "Principles",
@@ -554,12 +554,12 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "roadmap-title": "Roadmap",
     "rm1": "✅ v0.2.0, the flashing engine: identity gate, flash reports, enforced powerGuard, post-reset gate, recovery semantics, MCP server, ODX import and LIN / CAN FD (simulated)",
     "rm2": "✅ DoIP verified on hardware: the complete loop reproduced twice consecutively on a reference ECU (issue #4)",
-    "rm3": "Hardware LIN adapters: PLIN / Kvaser (planned)",
-    "rm4": "PCAN FD (planned, waiting on hardware verification)",
+    "rm3": "DoIP reliability, recovery and target scheduling (planned priorities)",
+    "rm4": "CAN / CAN FD compatibility and adapter qualification driven by demand; hardware LIN is not a near-term priority (planned)",
     "rm5": "Plan library: common OEM / supplier scenarios out of the box",
     "adoption.kicker": "Get started",
     "adoption.title": "Start with one useful session.",
-    "adoption.status": "Engineering preview. The AGPL engine, CLI and MCP retain their current license; focus is real-device flashing, failure and recovery evidence, not a paid edition.",
+    "adoption.status": "Engineering preview. The AGPL engine, CLI and MCP retain their current license; focus is real-device flashing, failure and recovery evidence.",
     "adoption.p1": "Desktop source/preview paths target macOS, Windows and Linux. The published archive set does not imply every adapter, ECU or bus has been qualified.",
     "adoption.s1": "Read the manual and choose a supplied simulator/example plan.",
     "adoption.s2": "Validate the plan and inspect deterministic output, failure status and logs without touching physical equipment.",
