@@ -9,7 +9,7 @@
          racket/list
          racket/file
          racket/path
-         rivet/distribution
+         "../app/cli-update-manifest.rkt"
          "../scripts/sign-cli-update-manifest.rkt")
 
 (crypto-factories (list libcrypto-factory))
@@ -79,6 +79,17 @@
       (check-equal? (update-artifact-sha256 artifact)
                     (sha256-file/hex file))
       (check-equal? (update-artifact-size artifact) (file-size file)))
+    ;; Exercise the actual DER format provisioned by release, not only
+    ;; the PrivateKeyInfo fixture above. Use disposable keys throughout.
+    (delete-file private-file)
+    (write-key private-file secret 'OneAsymmetricKey)
+    (check-equal? (sign!) output)
+    (check-equal?
+     (call-with-input-file output
+       (lambda (in)
+         (verify-signed-manifest in (read-ed25519-public-key public-file)
+                                 #:key-id "flashpilot-2026")))
+     verified)
     (set! known-good (file->bytes output))
 
     ;; Fail-closed publisher: a wrong trust root must not replace an
