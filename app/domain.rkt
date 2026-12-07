@@ -215,6 +215,24 @@
 ;; every failure is a bounded JSON, never a dead screen. Plan paths that
 ;; do not resolve on disk fall back to the bundled fixtures only in
 ;; the legacy adapter. The replacement host requires the exact selected path.
+;; The Glaze simulator is a local, hardware-free execution surface.
+;; An ordinary valid real-bench plan can still contain a power-meter
+;; executable or a security plugin. Never run either through this surface.
+;; Legacy adapter and explicit CLI/DoIP provider contracts are unchanged.
+(define (require-isolated-simulator! plan)
+  (define guard (uds-flash-plan-power-guard plan))
+  (when (and guard
+             (not (eq? 'sim (power-provider-kind (flash-power-guard-provider guard)))))
+    (verify-abort "simulator-provider-denied"
+                  "simulator-provider-denied: external power provider is not allowed in the isolated simulator."))
+  (define deriver (uds-flash-plan-key-deriver plan))
+  (when (and (uds-flash-plan-security-level plan)
+             (not (and (string? deriver)
+                       (or (hash-has-key? (key-derivers-builtin) deriver)
+                           (regexp-match? #px\"^constant:(?:[0-9a-fA-F]{2})+$\" deriver)))))
+    (verify-abort "simulator-provider-denied"
+                  "simulator-provider-denied: only built-in or inline constant key derivers are allowed in the isolated simulator.")))
+
 (define (flash-plan-result plan-path allow-bundled-fallback?)
   (define resolved
     (if (or (not allow-bundled-fallback?)
@@ -228,6 +246,7 @@
               plan-path))))
   (define-values (hardening plan*) (load-plan resolved))
   (require-plan-preflight! hardening plan*)
+  (unless allow-bundled-fallback? (require-isolated-simulator! plan*))
   ;; Stream the audited workflow to the hosts as it happens; the final
   ;; result still arrives through the RPC completion.
   (define result
