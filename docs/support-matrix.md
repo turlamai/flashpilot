@@ -74,28 +74,34 @@ runs; nothing resumes blindly. 刷写中断电属于 ECU 引导程序场景。�
 合约：计划的 `expectedFingerprint` 在任何驱动调用前重新校验镜像，新
 一轮从擦除开始；跨运行不携带状态，也不盲目续传。
 
-**DoIP reconnect / DoIP 重连** — With `--reconnect N`, connection-class
-errors (link dropped, peer refused) re-establish the TCP link and routing
-activation within N bounded rounds before surfacing; UDS-level failures
-are never retried here. This is what lets the post-reset confirmation
-gate poll across an ECU's reboot window. With reconnect disabled the
-error surfaces untouched.
-**DoIP 重连** — 使用 `--reconnect N` 时，连接类错误（链路断开、对端拒
-绝）会在 N 轮有界重试内重建 TCP 链路与路由激活；UDS 层失败绝不在此层
-重试。这正是复位后确认门能跨过 ECU 重启窗口持续轮询的原因。禁用重连时
-错误原样上抛。
+**DoIP reconnect / DoIP 重连** — With `--reconnect N`, the transport
+can retry connection setup before a request starts, and raw well-formed
+ReadDataByIdentifier requests may be replayed within the configured
+limit. Once a programming request starts, even a failed write or flush
+can mean the ECU received it: the transport refuses automatic replay.
+The post-reset read gate retains its bounded reconnect path. UDS
+negative responses and protocol failures are not connection retries.
+**DoIP 重连** — 使用 `--reconnect N` 时，请求开始前的连接建立可以
+有界重试；格式合法的原始 DID 读请求也可以有界重放。编程请求一旦开始，
+即使本地写入或 flush 失败也不能证明 ECU 没有收到，传输层拒绝自动重放。
+复位后只读确认门保留有界重连路径。UDS 负响应与协议错误不属于连接重试。
 **Session loss / 会话失效** — An expired programming session surfaces as
 a negative response (typically `0x7F`/`conditionsNotCorrect`) with the
 failing step named in the evidence; the run stops instead of guessing.
 会话过期以负响应呈现（通常 `0x7F`/`conditionsNotCorrect`），失败证据
 指明卡在哪个步骤；运行停止而不是猜。
 
-**Dangerous steps / 危险步骤** — Erase and download are never retried
-automatically. The only automatic retry is the bounded block retry
-above; everything else stops with structured evidence (step name, NRC
-name, bounded and fingerprinted failure output). 擦除与下载永不自动重
-试；唯一的自动重试是上述有界块重试，其余一律以结构化证据（步骤名、
-NRC 名、有界且带指纹的失败输出）停止。
+**Dangerous steps / 危险步骤** — The DoIP transport refuses automatic
+replay of programming requests after ambiguous delivery. The engine's
+`onFail` policy permits only one restart after explicit NRC 0x21 during
+the initial diagnostic session; it cannot replay security or programming
+operations. Configured erase polling and bounded TransferData block retries
+are separate engine policies and still require ECU-specific validation.
+Do not infer that a failed request was not executed.
+DoIP 传输层拒绝盲目重放结果未知的编程请求；引擎 `onFail` 仅允许初始
+诊断会话明确返回 NRC 0x21 时重启一次，禁止重放安全访问与编程事务。
+配置的擦除轮询和有界块重试属于独立引擎策略，仍需按 ECU 验证，
+不能将失败等同于未执行。
 
 **Reserved plan fields / 计划中的保留字段** — both are enforced now.
 `onFail`: `retry` permits one restart only after the initial session request receives explicit NRC 0x21 (busyRepeatRequest). `resetAndRetry` additionally requires a positive reset response before that restart. Neither mode restarts after security access, vendor routines, erase, download or final reset; identity failures never replay.

@@ -9,6 +9,7 @@
          glaze/types
          glaze/events
          racket/runtime-path
+         racket/async-channel
          json
          "verify.rkt"
          "../app/domain.rkt")
@@ -18,16 +19,32 @@
 (provide api event-bus)
 
 (define event-bus (make-event-bus))
-(define operation-lock (make-semaphore 1))
-
-(define (call-domain operation . args)
-  (call-with-semaphore
-   operation-lock
+;; The simulator starts its persistent CAN/ECU workers lazily. Execute
+;; every domain operation on this application-owned thread, never under
+;; the web server's per-connection custodian. A disconnected HTTP client
+;; must not kill the shared simulator or strand a response producer.
+;; The synchronous inbox also prevents an unbounded queued job backlog.
+(struct domain-job (operation args reply) #:transparent)
+(struct domain-failure (exception) #:transparent)
+(define domain-inbox (make-channel))
+(define domain-worker
+  (thread
    (lambda ()
-     (parameterize ([current-domain-event-sink
-                     (lambda (name data)
-                       (bus-broadcast! event-bus name (string->jsexpr data)))])
-       (string->jsexpr (apply operation args))))))
+     (let loop ()
+       (define job (channel-get domain-inbox))
+       (define reply
+         (with-handlers ([exn:fail? domain-failure])
+           (parameterize ([current-domain-event-sink
+                           (lambda (name data)
+                             (bus-broadcast! event-bus name (string->jsexpr data)))])
+             (string->jsexpr (apply (domain-job-operation job) (domain-job-args job))))))
+       (async-channel-put (domain-job-reply job) reply)
+       (loop)))))
+(define (call-domain operation . args)
+  (define reply (make-async-channel 1))
+  (channel-put domain-inbox (domain-job operation args reply))
+  (define result (async-channel-get reply))
+  (if (domain-failure? result) (raise (domain-failure-exception result)) result))
 
 (define-api-routes api
   [(GET "api/health" #:returns GValue)
@@ -74,3 +91,25 @@
                 #:height 800))
      (stop)]
     [else (error 'flashpilot "expected no arguments or --verify OUTPUT-DIR")]))
+
+(module+ test
+  (require rackunit)
+  ;; Reproduce the HTTP lifecycle without opening a native window: the
+  ;; first caller and all resources owned by its custodian are destroyed.
+  ;; The application-owned simulator must still answer the next request.
+  (define first-request (make-custodian))
+  (define result
+    (parameterize ([current-custodian first-request])
+      (call-domain domain:bench-validate)))
+  (custodian-shutdown-all first-request)
+  (check-true (hash-ref result 'ok))
+  (define second-request (make-custodian))
+  (define report
+    (parameterize ([current-custodian second-request])
+      (call-domain domain:flash-plan
+                   (path->string (build-path examples-dir "plan.sim.json")))))
+  (custodian-shutdown-all second-request)
+  (check-true (hash-ref report 'ok))
+  (check-equal? (hash-ref report 'schema) "flashpilot.report/v1")
+  (check-true (pair? (hash-ref report 'steps)))
+  (check-true (hash-ref (call-domain domain:bench-validate) 'ok)))
