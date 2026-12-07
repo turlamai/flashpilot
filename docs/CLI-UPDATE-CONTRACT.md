@@ -21,7 +21,7 @@ read local flashing plans, or alter any configured transport. It requires:
   `https://github.com/turlamai/flashpilot/releases/download/v<version>/flashpilot-<version>-<os>-<arch>.zip`.
   Moving `latest` aliases are for human convenience, **not signed payload
   identity**.
-- A 1 MiB maximum manifest and 512 MiB signed ZIP size limit. A later
+- A 1 MiB maximum manifest and 512 MiB signed ZIP size limit. The
   downloader must also enforce the exact authenticated size and SHA-256.
 
 Negative tests include forged signatures, wrong key ID, foreign-owner URLs,
@@ -52,7 +52,7 @@ manifest. A signer mismatch or missing archive leaves an existing
 manifest untouched. CI uses synthetic keys and disposable archives to test
 this behavior on every platform.
 
-**The release workflow now publishes the signed feed**: the publish job
+**The candidate release workflow is configured to publish the signed feed**: the publish job
 signs `update-manifest.json` with the `UPDATE_ED25519_PRIVATE_KEY_B64`
 secret (base64 DER — the exact form `read-ed25519-private-key` consumes;
 missing secret fails the release before anything is uploaded, so no
@@ -61,7 +61,7 @@ archives. The release job requires an independently configured public trust root
 
 ## Explicit archive download boundary
 
-`app/cli-update-download.rkt` provides a framework-independent library boundary for future CLI integration. An explicit download action re-authenticates the original signed feed using a caller-supplied trusted key (production CLI must embed its independently authenticated root). It accepts only the eligible canonical CLI artifact, uses Waybill HTTPS transfer with signed length, SHA-256 and bounded time/size, checks the staged file again, and publishes its canonical versioned filename in an existing chosen directory without overwriting an existing path. Failed transfers remove staging; installation and executable replacement are out of scope. Offline tests inject a local synthetic byte stream; they do not claim live HTTPS or real extracted upgrade acceptance.
+`app/cli-update-download.rkt` provides the framework-independent library boundary used by the candidate CLI commands. An explicit download action re-authenticates the original signed feed using a caller-supplied trusted key (production CLI must embed its independently authenticated root). It accepts only the eligible canonical CLI artifact, uses Waybill HTTPS transfer with signed length, SHA-256 and bounded time/size, checks the staged file again, and publishes its canonical versioned filename in an existing chosen directory without overwriting an existing path. Failed transfers remove staging; installation and executable replacement are out of scope. Offline tests inject a local synthetic byte stream; they do not claim live HTTPS or real extracted upgrade acceptance.
 
 ## Candidate CLI commands (not yet shipped)
 
@@ -80,7 +80,7 @@ The operator obtains the signed manifest separately. Commands emit one JSON obje
    trust root** and key ID (`flashpilot-release-2026`) in built CLI
    distributions. Do not add private signing material to this
    repository.
-2. Publish the feed: **done** — the release job signs
+2. Publish and qualify the feed: **workflow implemented, publication not yet verified** — the release job signs
    `update-manifest.json` as a release asset with fail-closed gate
    behavior and archive parity checks; once clients embed the trust root
    they can trust it with no feed-side change.
