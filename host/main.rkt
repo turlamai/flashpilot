@@ -9,7 +9,6 @@
          glaze/types
          glaze/events
          racket/runtime-path
-         racket/async-channel
          json
          "verify.rkt"
          "../app/domain.rkt")
@@ -24,7 +23,7 @@
 ;; the web server's per-connection custodian. A disconnected HTTP client
 ;; must not kill the shared simulator or strand a response producer.
 ;; The synchronous inbox also prevents an unbounded queued job backlog.
-(struct domain-job (operation args reply) #:transparent)
+(struct domain-job (operation args reply ready) #:transparent)
 (struct domain-failure (exception) #:transparent)
 (define domain-inbox (make-channel))
 (define domain-worker
@@ -38,12 +37,18 @@
                            (lambda (name data)
                              (bus-broadcast! event-bus name (string->jsexpr data)))])
              (string->jsexpr (apply (domain-job-operation job) (domain-job-args job))))))
-       (async-channel-put (domain-job-reply job) reply)
+       ;; No reply-channel manager thread belongs to the HTTP custodian.
+       ;; Publishing into a box + semaphore remains nonblocking even when
+       ;; the original request has been abandoned.
+       (set-box! (domain-job-reply job) reply)
+       (semaphore-post (domain-job-ready job))
        (loop)))))
 (define (call-domain operation . args)
-  (define reply (make-async-channel 1))
-  (channel-put domain-inbox (domain-job operation args reply))
-  (define result (async-channel-get reply))
+  (define reply (box #f))
+  (define ready (make-semaphore 0))
+  (channel-put domain-inbox (domain-job operation args reply ready))
+  (semaphore-wait ready)
+  (define result (unbox reply))
   (if (domain-failure? result) (raise (domain-failure-exception result)) result))
 
 (define-api-routes api
@@ -112,4 +117,21 @@
   (check-true (hash-ref report 'ok))
   (check-equal? (hash-ref report 'schema) "flashpilot.report/v1")
   (check-true (pair? (hash-ref report 'steps)))
+  (check-true (hash-ref (call-domain domain:bench-validate) 'ok))
+
+  ;; An abandoned caller must not block delivery or poison the next job.
+  (define started (make-semaphore 0))
+  (define resume (make-semaphore 0))
+  (define abandoned (make-custodian))
+  (parameterize ([current-custodian abandoned])
+    (thread
+     (lambda ()
+       (call-domain (lambda ()
+                      (semaphore-post started)
+                      (semaphore-wait resume)
+                      "{\"ok\":true}")))))
+  (unless (sync/timeout 5 started)
+    (error 'test "domain worker did not receive abandoned job"))
+  (custodian-shutdown-all abandoned)
+  (semaphore-post resume)
   (check-true (hash-ref (call-domain domain:bench-validate) 'ok)))
