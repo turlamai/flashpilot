@@ -6,6 +6,7 @@ bench/verify development page, not the future complete desktop workflow.
 """
 import argparse
 import json
+import subprocess
 import time
 from pathlib import Path
 
@@ -111,12 +112,21 @@ def main():
             (n for n in walk(frame) if name(n) == "Local plan path"
              and role(n) in ("text", "entry")), None
         ))
-        editable = field.queryEditableText()
-        if not editable.setTextContents(args.plan + ".missing"):
-            raise AssertionError("could not enter missing plan path")
+        def enter_path(value):
+            # WebKitGTK exposes the HTML input as an AT-SPI entry but the
+            # EditableText interface can be absent. Focus that exact entry
+            # through accessibility, then use native X11 keyboard events.
+            if not field.queryComponent().grabFocus():
+                raise AssertionError("could not focus plan path field")
+            wait_for("focused plan field",
+                     lambda: field.getState().contains(pyatspi.STATE_FOCUSED))
+            subprocess.run(["xdotool", "key", "--clearmodifiers", "ctrl+a"], check=True, timeout=5)
+            subprocess.run(["xdotool", "type", "--clearmodifiers", "--", value], check=True, timeout=10)
+            wait_for("entered plan path", lambda: text(field) == value)
+
+        enter_path(args.plan + ".missing")
         check("Verify without ECU contact", "plan-unreadable")
-        if not editable.setTextContents(args.plan):
-            raise AssertionError("could not enter valid plan path")
+        enter_path(args.plan)
         check("Verify without ECU contact", '"fingerprint":', '"ok": true', '"segments": 1')
     finally:
         (args.output / "interaction-trace.json").write_text(
