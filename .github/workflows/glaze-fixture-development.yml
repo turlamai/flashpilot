@@ -61,3 +61,37 @@ jobs:
           path: .glaze/acceptance/
           include-hidden-files: true
           if-no-files-found: warn
+  other-native-interaction:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64, platform: windows }
+          - { os: macos-15, arch: arm64, platform: macos }
+          - { os: macos-15-intel, arch: x64, platform: macos }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: ${{ matrix.arch }}
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install engine and pinned Glaze
+        shell: bash
+        run: |
+          raco pkg install --auto --name flashpilot --link racket
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+      - name: Packaged native bench interaction
+        shell: bash
+        run: racket scripts/glaze-package-smoke.rkt --interactive-${{ matrix.platform }}
+      - name: Upload native interaction evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flashpilot-fixture-native-${{ matrix.platform }}-${{ matrix.arch }}
+          path: .glaze/acceptance/
+          include-hidden-files: true
+          if-no-files-found: warn

@@ -85,9 +85,11 @@
                                 (and (equal? (map (lambda (x) (hash-ref x 'id #f)) entries)
                                              '("sim-can" "sim-can-fd" "sim-missing-image"))
                                      (andmap (lambda (x) (eq? #t (hash-ref x 'available #f))) entries))))
-                 (check-route port token "/api/fixtures/verify" (hasheq 'fixtureId "sim-can") "verify-fixture"
+                 (define first-verification
+                   (check-route port token "/api/fixtures/verify" (hasheq 'fixtureId "sim-can") "verify-fixture"
                               (lambda (d) (and (eq? #t (hash-ref d 'ok #f))
-                                               (equal? (hash-ref d 'fixtureId #f) "sim-can"))))
+                                               (equal? (hash-ref d 'fixtureId #f) "sim-can")
+                                               (string? (hash-ref d 'verificationId #f))))))
                  (check-route port token "/api/fixtures/verify" (hasheq 'fixtureId "../plan.sim.json") "fixture-id-traversal-denied"
                               (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
                                                (equal? (hash-ref (hash-ref d 'error (hasheq)) 'kind #f)
@@ -98,6 +100,14 @@
                               (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
                                                (equal? (hash-ref (hash-ref d 'error (hasheq)) 'kind #f)
                                                        "plan-unreadable"))))
+                 ;; An old verification ID must be rejected without a dialog,
+                 ;; and without exposing a caller-chosen destination.
+                 (check-route port token "/api/evidence/save-verification"
+                              (hasheq 'verificationId (hash-ref first-verification 'verificationId "invalid"))
+                              "stale-verification-export-denied"
+                              (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
+                                               (equal? (hash-ref d 'status #f) "verification-stale")
+                                               (eq? 'null (hash-ref d 'file #f)))))
                  (check-route port token "/api/simulator/execute" (hasheq 'planPath plan) "simulation-evidence"
                               (lambda (d) (and (eq? #t (hash-ref d 'ok #f))
                                                (equal? (hash-ref d 'schema #f) "flashpilot.report/v1")
@@ -126,6 +136,7 @@
                          (hasheq 'method "POST" 'path "/api/fixtures/catalog")
                          (hasheq 'method "POST" 'path "/api/fixtures/verify")
                          (hasheq 'method "POST" 'path "/api/plan/verify")
+                         (hasheq 'method "POST" 'path "/api/evidence/save-verification")
                          (hasheq 'method "POST" 'path "/api/simulator/execute")))
                  (define actual-routes
                    (and (hash? hello) (hash-ref hello 'routes #f)))
@@ -151,6 +162,6 @@
   (lambda (out) (write-json (hasheq 'scope "desktop-executable-window-and-loopback-api-smoke"
                                     'hardware "simulator-only"
                                     'checks (reverse checks)) out)))
-(unless (and (= (length checks) 16)
+(unless (and (= (length checks) 17)
              (andmap (lambda (c) (hash-ref c 'passed)) checks))
   (error 'verify "Glaze native window / API smoke failed")))

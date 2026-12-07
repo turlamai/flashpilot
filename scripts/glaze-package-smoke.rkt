@@ -9,11 +9,51 @@
 (define-runtime-path version-file "../VERSION")
 (define-runtime-path evidence "../.glaze/acceptance/packaged")
 (define args (vector->list (current-command-line-arguments)))
-(define interactive? (equal? args '("--interactive-linux")))
-(unless (or (null? args) (and interactive? (eq? (system-type 'os) 'unix)))
-  (error 'package-smoke "expected no args or --interactive-linux on Linux"))
+(define platform (case (system-type 'os) [(unix) "linux"] [(windows) "windows"] [(macosx) "macos"] [else "unsupported"]))
+(define interactive? (equal? args (list (string-append "--interactive-" platform))))
+(unless (or (null? args) (and interactive? (not (equal? platform "unsupported"))))
+  (error 'package-smoke "expected no args or platform-specific --interactive flag"))
 (make-directory* evidence)
 (define tmp (make-temporary-file "flashpilot-package-smoke-~a" 'directory))
+;; WebView child processes may release their cache files shortly after
+;; the native application exits. Keep cleanup bounded and fail if it
+;; cannot complete; do not convert a failed test into a successful one.
+(define (remove-disposable-tree! p)
+  (when (directory-exists? p)
+    (if (eq? (system-type 'os) 'windows)
+        (let ([ps (or (find-executable-path "pwsh.exe")
+                      (error 'package-smoke "PowerShell unavailable for cleanup"))]
+              [env (environment-variables-copy (current-environment-variables))])
+          (environment-variables-set! env #"FLASH_PILOT_TEST_CLEANUP" (path->bytes p))
+          (define status
+            (parameterize ([current-environment-variables env] [current-directory root])
+              (system*/exit-code ps "-NoProfile" "-NonInteractive" "-Command"
+                (string-append
+                 "$p = $env:FLASH_PILOT_TEST_CLEANUP; "
+                 "for ($i=0; $i -lt 12; $i++) { "
+                 "try { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop }; "
+                 "if (-not (Test-Path -LiteralPath $p)) { exit 0 } } "
+                 "catch { if ($i -eq 11) { Write-Error $_; exit 1 } }; Start-Sleep -Milliseconds 500 }; exit 1"))))
+          (unless (and (zero? status) (not (directory-exists? p)))
+            (error 'package-smoke "Windows disposable directory cleanup failed: ~a" p)))
+        (let loop ([attempt 0])
+          (with-handlers ([exn:fail:filesystem?
+                           (lambda (e)
+                             (cond [(not (directory-exists? p)) (void)]
+                                   [(< attempt 11) (sleep 0.5) (loop (add1 attempt))]
+                                   [else (raise e)]))])
+            (delete-directory/files p))))))
+(define (stop-native! child)
+  (when (eq? (subprocess-status child) 'running)
+    (when (eq? (system-type 'os) 'windows)
+      ;; WebView2 browser processes are descendants of this isolated
+      ;; test app. Stop only that launched process tree, never by name.
+      (define taskkill (find-executable-path "taskkill.exe"))
+      (when taskkill
+        (void (system*/exit-code taskkill "/PID" (number->string (subprocess-pid child)) "/T" "/F"))))
+    (when (eq? (subprocess-status child) 'running)
+      (subprocess-kill child #t)))
+  (subprocess-wait child))
 (dynamic-wind
  void
  (lambda ()
@@ -74,7 +114,7 @@
    (define report (call-with-input-file (build-path evidence "native-report.json") read-json))
    (define checks (hash-ref report 'checks))
    (unless (and (equal? (hash-ref report 'hardware) "simulator-only")
-                (= (length checks) 16)
+                (= (length checks) 17)
                 (andmap (lambda (c) (eq? #t (hash-ref c 'passed #f))) checks)
                 (positive? (file-size (build-path evidence "bench.png"))))
      (error 'package-smoke "missing or failed packaged evidence"))
@@ -86,14 +126,14 @@
                            'launchWorkingDirectory "empty"
                            'scope "staged-source-isolation; build-time engine collection remains installed")
                    out)))
-   (displayln "[package-smoke] relocated packaged executable: all 16 checks passed")
+   (displayln "[package-smoke] relocated packaged executable: all 17 checks passed")
    (when interactive?
      ;; Normal production launch, no test-only flag. Copy a separate user
      ;; plan outside the deleted build source to exercise explicit path entry.
      (define user-plans (build-path tmp "user-plans"))
      (copy-directory/files (build-path root "examples") user-plans)
      (define plan (build-path user-plans "plan.sim.json"))
-     (define interaction (build-path evidence "linux-interaction"))
+     (define interaction (build-path evidence (string-append platform "-interaction")))
      (when (directory-exists? interaction) (delete-directory/files interaction))
      (make-directory* interaction)
      (define home (build-path tmp "isolated-home"))
@@ -112,26 +152,38 @@
            (dynamic-wind
              void
              (lambda ()
+               (define driver-args
+                 (case (system-type 'os)
+                   [(unix)
+                    (list "/usr/bin/python3"
+                          (path->string (build-path root "scripts" "glaze-linux-interaction.py"))
+                          "--output" (path->string interaction) "--plan" (path->string plan))]
+                   [(windows)
+                    (list (or (find-executable-path "pwsh.exe") (error 'package-smoke "pwsh unavailable"))
+                          "-NoProfile" "-NonInteractive" "-File"
+                          (path->string (build-path root "scripts" "glaze-windows-interaction.ps1"))
+                          "-AppPid" (number->string (subprocess-pid child))
+                          "-Output" (path->string interaction) "-Plan" (path->string plan))]
+                   [(macosx)
+                    (list "/usr/bin/swift"
+                          (path->string (build-path root "scripts" "glaze-macos-interaction.swift"))
+                          (number->string (subprocess-pid child))
+                          (path->string interaction) (path->string plan))]))
                (define-values (driver _out driver-in _err)
-                 (subprocess log #f 'stdout "/usr/bin/python3"
-                             (path->string (build-path root "scripts" "glaze-linux-interaction.py"))
-                             "--output" (path->string interaction)
-                             "--plan" (path->string plan)))
+                 (apply subprocess log #f 'stdout driver-args))
                (close-output-port driver-in)
-               (unless (sync/timeout 170 driver)
+               (unless (sync/timeout 240 driver)
                  (subprocess-kill driver #t)
                  (subprocess-wait driver)
                  (error 'package-smoke "native interaction driver timed out"))
                (unless (equal? (subprocess-status driver) 0)
-                 (error 'package-smoke "Linux native interaction failed: ~a"
+                 (error 'package-smoke "native interaction failed: ~a"
                         (subprocess-status driver))))
              (lambda ()
-               (when (eq? (subprocess-status child) 'running)
-                 (subprocess-kill child #t))
-               (subprocess-wait child))))))
+               (stop-native! child))))))
      (define trace (call-with-input-file (build-path interaction "interaction-trace.json") read-json))
      (unless (and (eq? #t (hash-ref trace 'completed #f))
                   (= 6 (length (hash-ref trace 'actions '()))))
        (error 'package-smoke "incomplete native interaction trace"))
-     (displayln "[package-smoke] six native Linux accessibility actions verified")))
- (lambda () (delete-directory/files tmp)))
+     (printf "[package-smoke] six native ~a accessibility actions verified~n" platform)))
+ (lambda () (remove-disposable-tree! tmp)))

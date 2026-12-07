@@ -35,4 +35,6 @@ jobs:
         shell: bash
         run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
       - name: Compile native save adapter without opening a dialog
-        run: raco make host/verification-export.rkt
+        run: raco make host/verification-export.rkt host/main.rkt
+      - name: Exercise host evidence association and worker lifecycle
+        run: raco test host/verification-export.rkt host/main.rkt

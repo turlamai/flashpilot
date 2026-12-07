@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: raco make host/main.rkt
       - name: Compile native evidence save adapter
-        run: raco make host/verification-export.rkt
+        run: raco test host/verification-export.rkt
       - name: Glaze domain worker lifecycle regression
         run: raco test host/main.rkt
       - name: Compile CLI
