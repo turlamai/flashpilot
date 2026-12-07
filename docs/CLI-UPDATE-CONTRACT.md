@@ -4,9 +4,7 @@ FlashPilot is distributed as standalone ZIP archives for Windows,
 macOS and Linux. The GUI debug cockpit is not a published desktop
 application. **Updates remain manual for installed CLIs**: every release
 now publishes an Ed25519-signed feed (`update-manifest.json` as a release
-asset), but no installed CLI ships with an embedded official update trust
-root yet, so nothing consumes the feed automatically — installation stays
-a deliberate operator action per this contract.
+asset), but existing published CLI versions do not embed the official trust root. The candidate source adds explicit local-manifest commands; no automatic checks or installations.
 
 ## Phase 1: offline trust policy
 
@@ -65,6 +63,15 @@ archives. The release job requires an independently configured public trust root
 
 `app/cli-update-download.rkt` provides a framework-independent library boundary for future CLI integration. An explicit download action re-authenticates the original signed feed using a caller-supplied trusted key (production CLI must embed its independently authenticated root). It accepts only the eligible canonical CLI artifact, uses Waybill HTTPS transfer with signed length, SHA-256 and bounded time/size, checks the staged file again, and publishes its canonical versioned filename in an existing chosen directory without overwriting an existing path. Failed transfers remove staging; installation and executable replacement are out of scope. Offline tests inject a local synthetic byte stream; they do not claim live HTTPS or real extracted upgrade acceptance.
 
+## Candidate CLI commands (not yet shipped)
+
+```sh
+flashpilot update check --manifest update-manifest.json
+flashpilot update download --manifest update-manifest.json --output ./downloads
+```
+
+The operator obtains the signed manifest separately. Commands emit one JSON object; status 0 means a successful check or download (including no eligible update), 1 means rejected, unconfigured or cancelled, and 2 means invalid arguments. No runtime key or feed URL override is supported. The release build embeds only the independently configured public DER trust root; development builds with no embedded root fail closed before reading the file. Existing releases remain manual. The output directory must already exist; installation is separate. These commands require regression and release qualification before availability is advertised.
+
 ## Remaining release and CLI integration work
 
 1. Provision a dedicated Ed25519 update signing key in the protected
@@ -77,10 +84,7 @@ archives. The release job requires an independently configured public trust root
    `update-manifest.json` as a release asset with fail-closed gate
    behavior and archive parity checks; once clients embed the trust root
    they can trust it with no feed-side change.
-3. Add an explicit `flashpilot update check` command (with stable JSON,
-   documented exit codes), and `flashpilot update download` using Waybill's
-   bounded, signed-size, SHA-256-verified downloader. No implicit
-   update check on ordinary flash/validate/verify commands.
+3. Qualify the candidate explicit `update check` and `update download` commands, including embedded trust-root tests and automatic feed discovery only on explicit request. No implicit update check on ordinary flash/validate/verify commands.
 4. Keep installation a deliberate, separate operator action. If installed
    by a package manager, delegate to that manager. Never overwrite an
    in-use CLI executable or hide a failed replacement.

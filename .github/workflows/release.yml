@@ -178,9 +178,8 @@ jobs:
 
       # The signed feed goes out as the update-manifest.json release asset
       # (scripts/sign-cli-update-manifest.rkt; docs/CLI-UPDATE-CONTRACT.md).
-      # No installed CLI trusts it yet — clients keep updating manually
-      # until a build ships with the embedded public trust root — but the
-      # feed exists from this release on, and it fails the release rather
+      # Existing releases without an embedded trust root still update manually.
+      # Candidate builds embed the independent public root. Fail the release rather
       # than publishing an unsigned or missing manifest (hackdigest gate
       # shape). The secret is the DER (OneAsymmetricKey) private key,
       # base64 — the exact form read-ed25519-private-key consumes.

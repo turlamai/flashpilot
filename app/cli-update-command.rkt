@@ -53,4 +53,4 @@
                                       #:trusted-public-key key
                                       #:expected-key-id embedded-update-key-id
                                       #:current-version current-version)])
-                (values (hash-set result 'downloaded (path->string path)) 0)))]) )]))
+                (values (hash-set result 'downloaded (path->string path)) 0)))]))]))
