@@ -88,3 +88,28 @@
     (define result (string->jsexpr (domain:verify-fixture "sim-can")))
     (check-false (hash-ref result 'ok))
     (check-equal? (hash-ref (hash-ref result 'error) 'kind) "fixture-unavailable")))
+
+(module+ test
+  ;; A failed explicit selection with the same basename as a valid bundled
+  ;; plan must not silently execute that other plan, or publish progress.
+  (define empty-dir (make-temporary-file "flashpilot-exact-selection-~a" 'directory))
+  (dynamic-wind
+    void
+    (lambda ()
+      (define progress-count 0)
+      (parameterize ([current-directory empty-dir]
+                     [current-fixtures-directory (lambda () examples)]
+                     [current-domain-event-sink
+                      (lambda (_name _payload)
+                        (set! progress-count (add1 progress-count)))])
+        (define path "missing-parent/plan.sim.json")
+        (define checked (string->jsexpr (domain:verify-plan path)))
+        (define report (string->jsexpr (domain:flash-plan-explicit path)))
+        (check-false (hash-ref checked 'ok))
+        (check-false (hash-ref report 'ok))
+        (check-equal? (hash-ref report 'plan) path)
+        (check-equal? (hash-ref report 'steps) '())
+        (check-equal? (hash-ref report 'bytes) 0)
+        (check-equal? progress-count 0)
+        (check-regexp-match #rx"plan-unreadable|open-input-file" (hash-ref report 'error))))
+    (lambda () (delete-directory/files empty-dir))))

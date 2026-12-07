@@ -28,6 +28,7 @@
          domain:fixture-catalog
          domain:verify-fixture
          domain:flash-plan
+         domain:flash-plan-explicit
          domain:flash-plan-remote
          domain:dtc-read)
 
@@ -212,11 +213,12 @@
 ;; Runs the plan against the simulated bench ECU — the native-host flash
 ;; execution surface. The engine's audited steps come back verbatim;
 ;; every failure is a bounded JSON, never a dead screen. Plan paths that
-;; do not resolve on disk fall back to the bundled fixtures (packaged
-;; apps ship examples/ inside the bundle).
-(define (flash-plan-result plan-path)
+;; do not resolve on disk fall back to the bundled fixtures only in
+;; the legacy adapter. The replacement host requires the exact selected path.
+(define (flash-plan-result plan-path allow-bundled-fallback?)
   (define resolved
-    (if (or (absolute-path? plan-path) (file-exists? plan-path))
+    (if (or (not allow-bundled-fallback?)
+            (absolute-path? plan-path) (file-exists? plan-path))
         plan-path
         (let ([bundled (and (bundled-fixtures-dir)
                             (build-path (bundled-fixtures-dir)
@@ -257,7 +259,7 @@
           'steps '()
           'error message))
 
-(define (domain:flash-plan planPath)
+(define (domain:flash-plan planPath #:allow-bundled-fallback? [allow-bundled-fallback? #t])
   (with-handlers
       ([exn:verify-abort?
         (lambda (e)
@@ -285,7 +287,12 @@
         (lambda (e)
           (jsexpr->string
            (report-error-shape planPath (exn-message e))))])
-    (flash-plan-result planPath)))
+    (flash-plan-result planPath allow-bundled-fallback?)))
+
+;; Glaze and future entry points use exact selection, never the legacy
+;; basename fallback. Keep the legacy adapter working until it is retired.
+(define (domain:flash-plan-explicit planPath)
+  (domain:flash-plan planPath #:allow-bundled-fallback? #f))
 
 ;; Runs the plan over DoIP against a configured target — the real-target
 ;; path that mirrors the CLI (--transport doip --host H --reconnect N).

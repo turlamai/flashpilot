@@ -76,7 +76,7 @@
   ;; Explicit simulation only: no transport or target argument is accepted.
   [(POST "api/simulator/execute" #:returns GValue)
    (executeSimulator [planPath GString])
-   (call-domain domain:flash-plan planPath)])
+   (call-domain domain:flash-plan-explicit planPath)])
 
 (define-runtime-path public-dir "web")
 (define-runtime-path examples-dir "../examples")
@@ -117,7 +117,7 @@
   (define second-request (make-custodian))
   (define report
     (parameterize ([current-custodian second-request])
-      (call-domain domain:flash-plan
+      (call-domain domain:flash-plan-explicit
                    (path->string (build-path examples-dir "plan.sim.json")))))
   (custodian-shutdown-all second-request)
   (check-true (hash-ref report 'ok))

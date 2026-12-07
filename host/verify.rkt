@@ -106,6 +106,13 @@
                  (check-route port token "/api/simulator/execute" (hasheq 'planPath missing) "simulation-failure-evidence"
                               (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
                                                (equal? (hash-ref d 'steps #f) '()))))
+                 (check-route port token "/api/simulator/execute"
+                              (hasheq 'planPath "missing-parent/plan.sim.json")
+                              "exact-plan-selection-no-fallback"
+                              (lambda (d) (and (eq? #f (hash-ref d 'ok #t))
+                                               (equal? (hash-ref d 'plan #f) "missing-parent/plan.sim.json")
+                                               (equal? (hash-ref d 'steps #f) '())
+                                               (equal? (hash-ref d 'bytes #f) 0))))
                  ;; Assert the exact exposed API allowlist, not the HTTP
                  ;; status of a missing static path. Then exercise GLZ1's
                  ;; authenticated dispatcher against the absent real route.
@@ -144,6 +151,6 @@
   (lambda (out) (write-json (hasheq 'scope "desktop-executable-window-and-loopback-api-smoke"
                                     'hardware "simulator-only"
                                     'checks (reverse checks)) out)))
-(unless (and (= (length checks) 15)
+(unless (and (= (length checks) 16)
              (andmap (lambda (c) (hash-ref c 'passed)) checks))
   (error 'verify "Glaze native window / API smoke failed")))
