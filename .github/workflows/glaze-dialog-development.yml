@@ -1,0 +1,38 @@
+name: Glaze native dialog qualification
+on:
+  push:
+    branches: [migration/glaze-dialog-qualification]
+permissions:
+  contents: read
+jobs:
+  linux-dialog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install real native dialog and accessibility runtime
+        run: |
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends zenity python3-pyatspi at-spi2-core xvfb dbus-x11 xauth xdotool
+      - name: Install engine and pinned Glaze
+        run: |
+          raco pkg install --auto --name flashpilot --link racket
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+      - name: Exercise actual native cancel and save
+        run: |
+          export NO_AT_BRIDGE=0
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/glaze-linux-dialog-smoke.py .glaze/acceptance/native-dialog
+      - name: Retain actual dialog evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flashpilot-native-dialog-linux
+          path: .glaze/acceptance/native-dialog/
+          include-hidden-files: true
+          if-no-files-found: warn
