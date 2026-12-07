@@ -1,0 +1,31 @@
+name: Glaze fixture development verification
+# Temporary branch-only headless gate. The parent migration PR retains
+# its full native acceptance matrix; remove this when the slice merges.
+on:
+  push:
+    branches: [migration/glaze-fixture-catalog]
+permissions:
+  contents: read
+concurrency:
+  group: fixture-development-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fixture-domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install independent engine
+        run: raco pkg install --auto --name flashpilot --link racket
+      - name: Test fixture catalog and recovery without desktop carrier
+        run: raco test tests/standalone-domain-test.rkt
+      - name: Install pinned Glaze
+        run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+      - name: Compile host and exercise shared worker lifecycle
+        run: raco make host/main.rkt && raco test host/main.rkt
