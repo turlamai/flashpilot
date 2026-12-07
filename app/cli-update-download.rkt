@@ -76,7 +76,8 @@
                   #:on-progress progress))
 
 (module+ test
-  (require rackunit crypto
+  (require rackunit
+           (only-in crypto crypto-factories generate-private-key datum->pk-key pk-key->datum)
            (only-in crypto/libcrypto libcrypto-factory)
            (only-in file/sha1 bytes->hex-string)
            (only-in waybill receive-artifact!))
