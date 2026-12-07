@@ -11,8 +11,9 @@ New-Item -ItemType Directory -Force -Path $Output | Out-Null
 function Wait-For($description, [scriptblock]$probe) {
     $deadline = [DateTime]::UtcNow.AddSeconds(25)
     while ([DateTime]::UtcNow -lt $deadline) {
-        $value = & $probe
-        if ($value) { return $value }
+        # Do not shadow the expected $value captured by Enter-Path's probe.
+        $observed = & $probe
+        if ($observed) { return $observed }
         Start-Sleep -Milliseconds 150
     }
     throw "timed out: $description"
@@ -55,7 +56,10 @@ function Enter-Path([string]$value) {
     $field.SetFocus()
     $pattern = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
     $pattern.SetValue($value)
-    [void](Wait-For 'entered plan path' { $pattern.Current.Value -eq $value })
+    [void](Wait-For 'entered plan path' {
+        $current = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+        $current.Current.Value -ceq $value
+    })
 }
 try {
     $window = Wait-For 'packaged FlashPilot window' {

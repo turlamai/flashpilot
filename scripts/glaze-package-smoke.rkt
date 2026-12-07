@@ -15,6 +15,45 @@
   (error 'package-smoke "expected no args or platform-specific --interactive flag"))
 (make-directory* evidence)
 (define tmp (make-temporary-file "flashpilot-package-smoke-~a" 'directory))
+;; WebView child processes may release their cache files shortly after
+;; the native application exits. Keep cleanup bounded and fail if it
+;; cannot complete; do not convert a failed test into a successful one.
+(define (remove-disposable-tree! p)
+  (when (directory-exists? p)
+    (if (eq? (system-type 'os) 'windows)
+        (let ([ps (or (find-executable-path "pwsh.exe")
+                      (error 'package-smoke "PowerShell unavailable for cleanup"))]
+              [env (environment-variables-copy (current-environment-variables))])
+          (environment-variables-set! env #"FLASH_PILOT_TEST_CLEANUP" (path->bytes p))
+          (define status
+            (parameterize ([current-environment-variables env] [current-directory root])
+              (system*/exit-code ps "-NoProfile" "-NonInteractive" "-Command"
+                (string-append
+                 "$p = $env:FLASH_PILOT_TEST_CLEANUP; "
+                 "for ($i=0; $i -lt 12; $i++) { "
+                 "try { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop }; "
+                 "if (-not (Test-Path -LiteralPath $p)) { exit 0 } } "
+                 "catch { if ($i -eq 11) { Write-Error $_; exit 1 } }; Start-Sleep -Milliseconds 500 }; exit 1"))))
+          (unless (and (zero? status) (not (directory-exists? p)))
+            (error 'package-smoke "Windows disposable directory cleanup failed: ~a" p)))
+        (let loop ([attempt 0])
+          (with-handlers ([exn:fail:filesystem?
+                           (lambda (e)
+                             (cond [(not (directory-exists? p)) (void)]
+                                   [(< attempt 11) (sleep 0.5) (loop (add1 attempt))]
+                                   [else (raise e)]))])
+            (delete-directory/files p))))))
+(define (stop-native! child)
+  (when (eq? (subprocess-status child) 'running)
+    (when (eq? (system-type 'os) 'windows)
+      ;; WebView2 browser processes are descendants of this isolated
+      ;; test app. Stop only that launched process tree, never by name.
+      (define taskkill (find-executable-path "taskkill.exe"))
+      (when taskkill
+        (void (system*/exit-code taskkill "/PID" (number->string (subprocess-pid child)) "/T" "/F"))))
+    (when (eq? (subprocess-status child) 'running)
+      (subprocess-kill child #t)))
+  (subprocess-wait child))
 (dynamic-wind
  void
  (lambda ()
@@ -141,12 +180,10 @@
                  (error 'package-smoke "native interaction failed: ~a"
                         (subprocess-status driver))))
              (lambda ()
-               (when (eq? (subprocess-status child) 'running)
-                 (subprocess-kill child #t))
-               (subprocess-wait child))))))
+               (stop-native! child))))))
      (define trace (call-with-input-file (build-path interaction "interaction-trace.json") read-json))
      (unless (and (eq? #t (hash-ref trace 'completed #f))
                   (= 6 (length (hash-ref trace 'actions '()))))
        (error 'package-smoke "incomplete native interaction trace"))
      (printf "[package-smoke] six native ~a accessibility actions verified~n" platform)))
- (lambda () (delete-directory/files tmp)))
+ (lambda () (remove-disposable-tree! tmp)))
