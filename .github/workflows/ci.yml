@@ -46,6 +46,8 @@ jobs:
         run: raco test tests/doip-target-config-test.rkt
       - name: Standalone domain regression tests
         run: raco test tests/standalone-domain-test.rkt
+      - name: Immutable offline verification evidence export
+        run: raco test app/verification-evidence.rkt
       - name: Install Rivet (pinned to the acceptance engine version)
         run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3'
       - name: Compile Rivet backend
