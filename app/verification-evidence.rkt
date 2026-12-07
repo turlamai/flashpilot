@@ -14,7 +14,14 @@
   (define result (read-json in))
   (unless (and (hash? result)
                (boolean? (hash-ref result 'ok 'missing))
-               (string? (hash-ref result 'file #f))
+               (or (string? (hash-ref result 'file #f))
+                   ;; An unavailable fixture has no resolved file.
+                   (and (eq? #f (hash-ref result 'ok))
+                        (eq? 'null (hash-ref result 'file #f))
+                        (string? (hash-ref result 'fixtureId #f))
+                        (hash? (hash-ref result 'error #f))
+                        (member (hash-ref (hash-ref result 'error) 'kind #f)
+                                '("fixture-unknown" "fixture-unavailable"))))
                (list? (hash-ref result 'findings #f))
                (or (eq? (hash-ref result 'error #f) 'null)
                    (hash? (hash-ref result 'error #f)))
@@ -91,6 +98,25 @@
       (for ([bad (in-list '("{}" "[]" "{\"ok\":true}" "not-json"))])
         (check-exn exn:fail? (lambda () (capture-verification-evidence bad))))
       (check-exn exn:fail? (lambda () (capture-verification-evidence (string-append source-result " {}"))))
+      (define fixture-failure
+        (parameterize ([current-fixtures-directory (lambda () #f)])
+          (domain:verify-fixture "sim-can")))
+      (define fixture-evidence (capture-verification-evidence fixture-failure))
+      (define fixture-target (build-path temp "fixture-unavailable.json"))
+      (export-verification-evidence! fixture-evidence fixture-target)
+      (check-equal? (hash-ref (call-with-input-file fixture-target read-json) 'verification)
+                    (string->jsexpr fixture-failure))
+      (define unknown (domain:verify-fixture "../plan.sim.json"))
+      (check-equal? (hash-ref (bytes->jsexpr
+                               (verification-evidence-bytes
+                                (capture-verification-evidence unknown)))
+                              'verification)
+                    (string->jsexpr unknown))
+      ;; A successful result cannot claim a missing file.
+      (check-exn exn:fail?
+                 (lambda ()
+                   (capture-verification-evidence
+                    (jsexpr->string (hash-set result 'file 'null)))))
       (check-equal? (sort (map path->string (directory-list temp)) string<?)
-                    '("failure.json" "fw.bin" "verified.json")))
+                    '("failure.json" "fixture-unavailable.json" "fw.bin" "verified.json")))
     (lambda () (delete-directory/files temp))))

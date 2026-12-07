@@ -1,0 +1,33 @@
+name: Verification evidence development
+# Temporary branch-only verification, no desktop or hardware required.
+on:
+  push:
+    branches: [migration/glaze-verification-evidence]
+permissions:
+  contents: read
+concurrency:
+  group: verification-evidence-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  evidence:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, arch: x64 }
+          - { os: windows-latest, arch: x64 }
+          - { os: macos-latest, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: ${{ matrix.arch }}
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install engine
+        run: raco pkg install --auto --name flashpilot --link racket
+      - name: Verify immutable evidence and failure recovery
+        run: raco test app/verification-evidence.rkt
