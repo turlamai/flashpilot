@@ -229,7 +229,7 @@
   (when (and (uds-flash-plan-security-level plan)
              (not (and (string? deriver)
                        (or (hash-has-key? (key-derivers-builtin) deriver)
-                           (regexp-match? #px\"^constant:(?:[0-9a-fA-F]{2})+$\" deriver)))))
+                           (regexp-match? #px"^constant:(?:[0-9a-fA-F]{2})+$" deriver)))))
     (verify-abort "simulator-provider-denied"
                   "simulator-provider-denied: only built-in or inline constant key derivers are allowed in the isolated simulator.")))
 
