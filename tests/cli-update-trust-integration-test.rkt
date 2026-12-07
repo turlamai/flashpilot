@@ -54,6 +54,17 @@
           (apply system*/exit-code path argv)
           (apply system*/exit-code racket-exe (path->string path) argv))))
   (values status (get-output-string out) (get-output-string err)))
+;; raco exe/distribute can preserve read-only file attributes on Windows.
+;; Match the release script's chmod u+w and normalize only our disposable
+;; tree before removing it. Never follow a symlink outside the sandbox.
+(define (remove-disposable-tree! p)
+  (when (directory-exists? p)
+    (when (eq? (system-type 'os) 'windows)
+      (for ([child (in-directory p)])
+        (unless (link-exists? child)
+          (file-or-directory-permissions
+           child (bitwise-ior #o200 (file-or-directory-permissions child 'bits))))))
+    (delete-directory/files p)))
 (define (invoke args #:key-env [value #f])
   (define-values (status stdout stderr)
     (run (or packaged-cli cli) args #:key-env value #:native? (and packaged-cli #t)))
@@ -138,11 +149,16 @@
         (unless (zero? (apply system*/exit-code raco args))
           (error 'cli-update-test "distribution build failed: ~a" (car args)))))
     (build-command! "exe" "-o" (path->string exe) (path->string cli))
+    (file-or-directory-permissions exe
+      (bitwise-ior #o200 (file-or-directory-permissions exe 'bits)))
+    (displayln "[update-package] executable built")
     (build-command! "distribute" (path->string dist) (path->string exe))
-    (delete-directory/files app)
-    (delete-directory/files scripts)
-    (delete-directory/files build)
+    (displayln "[update-package] distribution built")
+    (remove-disposable-tree! app)
+    (remove-disposable-tree! scripts)
+    (remove-disposable-tree! build)
     (rename-file-or-directory stage relocated)
+    (displayln "[update-package] source removed and distribution relocated")
     (set! packaged-cli (build-path relocated "bin" exe-name))
     (unless (file-exists? packaged-cli)
       (error 'cli-update-test "missing packaged executable"))
@@ -161,4 +177,4 @@
     (check-equal? (directory-list output) '())
     ;; No release trust material in the checkout was modified.
     (check-equal? (file->bytes (build-path root "app" "update-trust-root.rkt")) initial))
-  (lambda () (delete-directory/files sandbox)))
+  (lambda () (remove-disposable-tree! sandbox)))
