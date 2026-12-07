@@ -128,7 +128,7 @@
                     <div class="kit-card">
                         <span class="kit-card-icon emoji">🔍</span>
                         <h3 data-i18n="w3-title">失败不该是一句报错</h3>
-                        <p data-i18n="w3-body">刷写失败时，传统工具让人开厂商工具翻日志。FlashPilot 落下有界、带指纹、可审计的失败证据，agent 自己诊断、自己重试，不用人插手。</p>
+                        <p data-i18n="w3-body">FlashPilot 提供有界、带指纹、可审计的失败证据，agent 可以分析故障并建议恢复步骤；真实 ECU 的破坏性恢复必须经过独立授权。</p>
                     </div>
                 </div>
             </div>
@@ -154,7 +154,7 @@
                     </div>
                     <div class="kit-card">
                         <h3 data-i18n="p4-title">失败即证据</h3>
-                        <p data-i18n="p4-body">--report 把每次刷写写成 flashpilot.report/v1 证据工件：UTC 起始、传输、带耗时的审计步骤、身份/指纹门记录与结局；失败的尝试落同一份报告。错误文本有界，恢复策略 retry / resetAndRetry 强制执行，擦除与下载永不盲目重试——断电重跑从指纹门重新开始。</p>
+                        <p data-i18n="p4-body">--report 把每次刷写写成 flashpilot.report/v1 证据工件：UTC 起始、传输、带耗时的审计步骤、身份/指纹门记录与结局；失败的尝试落同一份报告。错误文本有界；整事务 retry / resetAndRetry 仅允许初始诊断会话明确返回 NRC 0x21 时重启一次，后者还须收到复位正响应。结果未知的 DoIP 编程请求不自动重放；断电后应检查 ECU 状态并遵循经验证的恢复流程。</p>
                     </div>
                     <div class="kit-card">
                         <h3 data-i18n="p5-title">退出码永不撒谎</h3>
@@ -256,7 +256,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
                     </div>
                     <div class="kit-card">
                         <h3 data-i18n="dl.host-title">原生宿主</h3>
-                        <p data-i18n="dl-host">三平台原生宿主的刷写界面已在源码中实现；独立 GUI 安装器与当前包内宿主可用性需按发行说明及实际验收确认。</p>
+                        <p data-i18n="dl-host">桌面正在迁移至统一的 Glaze 宿主；当前发布的是独立 CLI ZIP，新的桌面安装包及完整交互尚待验收。</p>
                         <p class="card-cta"><a class="kit-btn kit-btn--secondary" href="https://github.com/turlamai/flashpilot" data-i18n="dl-progress">了解进展 →</a></p>
                     </div>
                     <div class="kit-card">
@@ -278,7 +278,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
                 <span class="kit-kicker" data-i18n="roadmap.kicker">路线</span>
                 <h2 class="kit-h2" data-i18n="roadmap-title">路线图</h2>
                 <ul class="roadmap-list">
-                    <li><strong>M1</strong><span data-i18n="rm1">✅ v0.2.0 刷写驾驶舱已交付：身份门、flash 报告、强制 powerGuard、复位后确认门、恢复语义、MCP server、ODX 导入与 LIN / CAN FD（仿真）</span></li>
+                    <li><strong>M1</strong><span data-i18n="rm1">✅ v0.2.0 刷写核心已交付：身份门、flash 报告、强制 powerGuard、复位后确认门、恢复语义、MCP server、ODX 导入与 LIN / CAN FD（仿真）</span></li>
                     <li><strong>M2</strong><span data-i18n="rm2">✅ DoIP 真机验证完成：完整闭环在参考 ECU 上连续两次复现（issue #4）</span></li>
                     <li><strong>M3</strong><span data-i18n="rm3">硬件 LIN 适配器：PLIN / Kvaser（planned）</span></li>
                     <li><strong>M4</strong><span data-i18n="rm4">PCAN FD：等待硬件验证（planned）</span></li>
@@ -326,7 +326,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
                         <svg class="kit-brand-mark" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="115" fill="#D97757"/><path d="M288 88 L164 284 L248 284 L224 424 L348 228 L264 228 Z" fill="#FFFFFF"/></svg>
                         <span>FlashPilot</span>
                     </a>
-                    <p class="kit-footer-tagline" data-i18n="footer.tagline">为 agent 与 CI 而生：确定性 JSON、稳定退出码、有界失败证据。Rivet 线——Racket 引擎驱动原生壳。</p>
+                    <p class="kit-footer-tagline" data-i18n="footer.tagline">为 agent 与 CI 而生：确定性 JSON、稳定退出码、有界失败证据。独立 Racket 引擎，桌面迁移至 Glaze。</p>
                 </div>
                 <div>
                     <h4 data-i18n="footer.product">产品</h4>
@@ -340,7 +340,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
                     <h4 data-i18n="footer.family">家族</h4>
                     <ul>
                         <li><a href="https://jrtx.site/" data-i18n="footer.portal">全部产品</a></li>
-                        <li><a href="https://rivet.jrtx.site/">Rivet</a></li>
+                        <li><a href="https://github.com/turlamai/glaze">Glaze</a></li>
                     </ul>
                 </div>
                 <div>
@@ -398,7 +398,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "w2-title": "GUI 和 COM API，agent 开不动",
     "w2-body": "上一代工具的自动化入口是 COM API 和 GUI 宏——agent 的母语是命令行。无常驻进程的 CLI、确定性 JSON 输出，一条命令跑完整条烧录链。",
     "w3-title": "失败不该是一句报错",
-    "w3-body": "刷写失败时，传统工具让人开厂商工具翻日志。FlashPilot 落下有界、带指纹、可审计的失败证据，agent 自己诊断、自己重试，不用人插手。",
+    "w3-body": "FlashPilot 提供有界、带指纹、可审计的失败证据，agent 可以分析故障并建议恢复步骤；真实 ECU 的破坏性恢复必须经过独立授权。",
     "design.kicker": "原则",
     "design-title": "设计原则",
     "p1-title": "声明式烧录计划",
@@ -408,7 +408,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "p3-title": "电源守卫：真表才测量",
     "p3-body": "powerGuard 是强制执行的条款：接入电表 provider——CI 与台架用确定性仿真 provider，真机接外部 vendor 脚本实时输出 mA，厂商代码留在引擎之外——擦除与每个下载块期间轮询电流，越界即永久中止：物理安全事件绝不盲目重试。没有 provider 的计划不假装测量。",
     "p4-title": "失败即证据",
-    "p4-body": "--report 把每次刷写写成 flashpilot.report/v1 证据工件：UTC 起始、传输、带耗时的审计步骤、身份/指纹门记录与结局；失败的尝试落同一份报告。错误文本有界，恢复策略 retry / resetAndRetry 强制执行，擦除与下载永不盲目重试——断电重跑从指纹门重新开始。",
+    "p4-body": "--report 把每次刷写写成 flashpilot.report/v1 证据工件：UTC 起始、传输、带耗时的审计步骤、身份/指纹门记录与结局；失败的尝试落同一份报告。错误文本有界；整事务 retry / resetAndRetry 仅允许初始诊断会话明确返回 NRC 0x21 时重启一次，后者还须收到复位正响应。结果未知的 DoIP 编程请求不自动重放；断电后应检查 ECU 状态并遵循经验证的恢复流程。",
     "p5-title": "退出码永不撒谎",
     "p5-body": "0 成功 · 1 刷写/断言失败 · 2 用法错误 · 3 未找到 · 4 传输错误；每条命令打印一个 JSON 对象——camelCase、字段名稳定、错误文本有界，不用抓屏去猜。",
     "p6-title": "Agent 界面：CLI 与 MCP",
@@ -438,14 +438,14 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "download-title": "下载",
     "dl.host-title": "原生宿主",
     "dl-cli": "v0.2.0 提供五个平台架构 ZIP 与 SHA256SUMS。先核验附件，再按手册运行模拟 ECU；更新需手动替换压缩包。",
-    "dl-host": "三平台原生宿主的刷写界面已在源码中实现；独立 GUI 安装器与当前包内宿主可用性需按发行说明及实际验收确认。",
+    "dl-host": "桌面正在迁移至统一的 Glaze 宿主；当前发布的是独立 CLI ZIP，新的桌面安装包及完整交互尚待验收。",
     "dl-watch": "前往 Releases →",
     "dl-progress": "了解进展 →",
     "dl-platforms-title": "平台",
     "dl-platforms-body": "v0.2.0 起三平台 CLI 均已发布（Windows x64；Linux x64 / arm64；macOS arm64 / x64），模拟 ECU 全链路免硬件可跑（ci-simulated）。这是开发者工具，不做移动端。",
     "roadmap.kicker": "路线",
     "roadmap-title": "路线图",
-    "rm1": "✅ v0.2.0 刷写驾驶舱已交付：身份门、flash 报告、强制 powerGuard、复位后确认门、恢复语义、MCP server、ODX 导入与 LIN / CAN FD（仿真）",
+    "rm1": "✅ v0.2.0 刷写核心已交付：身份门、flash 报告、强制 powerGuard、复位后确认门、恢复语义、MCP server、ODX 导入与 LIN / CAN FD（仿真）",
     "rm2": "✅ DoIP 真机验证完成：完整闭环在参考 ECU 上连续两次复现（issue #4）",
     "rm3": "硬件 LIN 适配器：PLIN / Kvaser（planned）",
     "rm4": "PCAN FD：等待硬件验证（planned）",
@@ -461,7 +461,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "adoption.limits-b": "；不承诺通用 ECU 兼容。",
     "adoption.link": "安装、隐私与恢复",
     "adoption.help": "反馈与帮助",
-    "footer.tagline": "为 agent 与 CI 而生：确定性 JSON、稳定退出码、有界失败证据。Rivet 线——Racket 引擎驱动原生壳。",
+    "footer.tagline": "为 agent 与 CI 而生：确定性 JSON、稳定退出码、有界失败证据。独立 Racket 引擎，桌面迁移至 Glaze。",
     "footer.product": "产品",
     "footer.family": "家族",
     "footer.legal": "条款",
@@ -505,7 +505,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "w2-title": "GUIs and COM APIs are a dead end for agents",
     "w2-body": "The previous generation automates through COM APIs and GUI macros — but an agent's native tongue is the command line. One resident-free CLI with deterministic JSON output runs the whole flashing chain in a single command.",
     "w3-title": "Failure should be more than one error line",
-    "w3-body": "When a flash fails, legacy tools send a human into a vendor GUI to dig through logs. FlashPilot drops bounded, fingerprinted, auditable failure evidence — the agent diagnoses and retries on its own.",
+    "w3-body": "FlashPilot produces bounded, fingerprinted, auditable failure evidence. Agents can analyze failures and propose recovery; destructive recovery on a physical ECU requires independent authorization.",
     "design.kicker": "Principles",
     "design-title": "Design principles",
     "p1-title": "Declarative flash plans",
@@ -515,7 +515,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "p3-title": "Power guard: no fake meters",
     "p3-body": "powerGuard is enforced, not parsed: attach a meter provider — a deterministic sim provider for CI and benches, or an external vendor script printing live mA on stdout (vendor code stays outside the engine) — and the engine polls current through erase and every download block, aborting permanently on out-of-band readings: a physical safety event is never blindly retried. A plan without a provider never pretends to measure.",
     "p4-title": "Failure is evidence",
-    "p4-body": "--report writes every run as a flashpilot.report/v1 evidence artifact: UTC start, transport, audited steps with timings, identity/fingerprint gate records and the outcome; failed attempts write the same report. Error text is bounded, recovery (retry / resetAndRetry) is enforced, and erase/download are never blindly retried — after a power loss, the re-run starts back at the fingerprint gate.",
+    "p4-body": "--report writes every run as a flashpilot.report/v1 evidence artifact: UTC start, transport, audited steps with timings, identity/fingerprint gate records and the outcome; failed attempts write the same report. Error text is bounded. Transaction retry / resetAndRetry permits one restart only after explicit NRC 0x21 at initial session establishment; the latter also requires a positive reset response. Ambiguous DoIP programming requests are not automatically replayed. After power loss, inspect ECU state and follow qualified recovery procedures.",
     "p5-title": "Exit codes that never lie",
     "p5-body": "0 ok · 1 flash/assert failed · 2 usage · 3 not found · 4 transport. Every command prints one JSON object — camelCase, stable field names, bounded error text. No screen-scraping, no guessing.",
     "p6-title": "Agent surface: CLI and MCP",
@@ -545,14 +545,14 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "download-title": "Download",
     "dl.host-title": "Native hosts",
     "dl-cli": "v0.2.0 provides five OS/architecture ZIP archives and SHA256SUMS. Verify the artifact, then follow the manual for a simulated ECU run; updates require manual archive replacement.",
-    "dl-host": "Flashing surfaces are implemented in all three native hosts in source; separate GUI installers and host availability inside the current archives require release-note and actual installation verification.",
+    "dl-host": "The desktop is migrating to a single Glaze host. Current releases are standalone CLI ZIPs; new desktop installers and complete interaction parity still require acceptance.",
     "dl-watch": "Get it from Releases →",
     "dl-progress": "Follow progress →",
     "dl-platforms-title": "Platforms",
     "dl-platforms-body": "From v0.2.0 all three desktop platforms ship CLI zips (Windows x64; Linux x64 / arm64; macOS arm64 / x64), and the simulated-ECU loop runs hardware-free (ci-simulated). A developer tool — no mobile.",
     "roadmap.kicker": "Roadmap",
     "roadmap-title": "Roadmap",
-    "rm1": "✅ v0.2.0, the flashing cockpit: identity gate, flash reports, enforced powerGuard, post-reset gate, recovery semantics, MCP server, ODX import and LIN / CAN FD (simulated)",
+    "rm1": "✅ v0.2.0, the flashing engine: identity gate, flash reports, enforced powerGuard, post-reset gate, recovery semantics, MCP server, ODX import and LIN / CAN FD (simulated)",
     "rm2": "✅ DoIP verified on hardware: the complete loop reproduced twice consecutively on a reference ECU (issue #4)",
     "rm3": "Hardware LIN adapters: PLIN / Kvaser (planned)",
     "rm4": "PCAN FD (planned, waiting on hardware verification)",
@@ -568,7 +568,7 @@ raco pkg install --auto --name flashpilot --link racket</code></pre>
     "adoption.limits-b": "for the supported/evidenced matrix; no universal ECU compatibility is claimed.",
     "adoption.link": "Installation, privacy & recovery",
     "adoption.help": "Get help",
-    "footer.tagline": "Built for agents and CI: deterministic JSON, exit codes that never lie, bounded failure evidence. Rivet line — a Racket engine driving native shells.",
+    "footer.tagline": "Built for agents and CI: deterministic JSON, stable exit codes, bounded failure evidence. Independent Racket engine; desktop migration to Glaze.",
     "footer.product": "Product",
     "footer.family": "Family",
     "footer.legal": "Legal",
