@@ -49,7 +49,8 @@ def button(root, labels):
     return next((n for n in walk(root)
                  if n.getRole() == pyatspi.ROLE_PUSH_BUTTON
                  and n.name.replace("_", "").lower() in labels
-                 and n.getState().contains(pyatspi.STATE_ENABLED)), None)
+                 and (n.getState().contains(pyatspi.STATE_ENABLED)
+                      or n.getState().contains(pyatspi.STATE_SENSITIVE))), None)
 
 def click(node):
     action = node.queryAction()
@@ -91,7 +92,16 @@ active = None
 try:
     phase("dialog-case: cancel")
     active = wait("cancel dialog", dialog)
-    click(wait("cancel button", lambda: button(active, {"cancel"})))
+    # GTK4 may expose SENSITIVE rather than ENABLED. Locate the actual
+    # dialog by its exact title and use its native keyboard cancellation.
+    def native_window():
+        result = subprocess.run(["xdotool", "search", "--onlyvisible", "--name",
+                                 "^" + TITLE + "$"], capture_output=True, text=True)
+        ids = result.stdout.split()
+        return ids[0] if len(ids) == 1 else None
+    window = wait("unique native cancel window", native_window)
+    subprocess.run(["xdotool", "windowfocus", "--sync", window], check=True)
+    subprocess.run(["xdotool", "key", "--window", window, "Escape"], check=True)
     phase("dialog-case: save")
     active = wait("save dialog", dialog)
     (OUTPUT / "save-accessibility.txt").write_text(dump(active), encoding="utf-8")
@@ -114,8 +124,9 @@ try:
     entry.queryComponent().grabFocus()
     # Use keyboard input rather than setting a mock returned path.
     subprocess.run(["xdotool", "key", "ctrl+a"], check=True)
-    subprocess.run(["xdotool", "type", "--clearmodifiers", str(OUTPUT / "native-evidence.json")], check=True)
-    click(wait("save button", lambda: button(active, {"save"})))
+    subprocess.run(["xdotool", "type", "--clearmodifiers", "native-evidence.json"], check=True)
+    # Zenity 4 exposes the affirmative action as OK (older builds Save).
+    click(wait("save button", lambda: button(active, {"save", "ok"})))
     phase("dialog-case: complete")
     if proc.wait(timeout=10) != 0:
         raise RuntimeError("native dialog test failed")
