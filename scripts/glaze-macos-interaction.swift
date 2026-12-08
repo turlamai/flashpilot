@@ -26,9 +26,11 @@ func write(_ value: Any, _ path: URL) throws {
 var output: URL?
 var frame: AXUIElement?
 var trace: [[String:Any]] = []
+var diagnostics: [String:Any] = [:]
 func save() throws {
     guard let output = output else { return }
     try write(["platform":"macos","scope":"packaged bench and verify page","completed":trace.count == 6,"actions":trace],output.appendingPathComponent("interaction-trace.json"))
+    try write(diagnostics,output.appendingPathComponent("process-diagnostics.json"))
     if let frame = frame {
         try write(walk(frame).prefix(300).map { e in
             ["role":str(e,kAXRoleAttribute),"title":str(e,kAXTitleAttribute),"label":str(e,kAXDescriptionAttribute),"value":str(e,kAXValueAttribute)]
@@ -37,12 +39,52 @@ func save() throws {
 }
 do {
     let args = CommandLine.arguments
-    guard args.count == 4, let pid = Int32(args[1]) else { throw DriverError.failure("expected PID OUTPUT PLAN") }
+    guard args.count == 5, let pid = Int32(args[1]) else { throw DriverError.failure("expected PID OUTPUT PLAN EXECUTABLE") }
     output = URL(fileURLWithPath:args[2],isDirectory:true)
     try FileManager.default.createDirectory(at:output!,withIntermediateDirectories:true)
     guard AXIsProcessTrusted() else { throw DriverError.failure("accessibility access is unavailable") }
-    let app = AXUIElementCreateApplication(pid)
-    let window: AXUIElement = try wait("FlashPilot window") { (attr(app,kAXWindowsAttribute) as? [AXUIElement])?.first }
+    // Resolve only the executable belonging to this relocated distribution.
+    // A launcher PID is not necessarily the LaunchServices application PID.
+    let expected = URL(fileURLWithPath:args[4]).resolvingSymlinksInPath().standardizedFileURL.path
+    diagnostics["launchPid"] = Int(pid)
+    diagnostics["expectedExecutable"] = expected
+    var app = AXUIElementCreateApplication(pid)
+    var activatedPid: pid_t?
+    let window: AXUIElement = try wait("FlashPilot window") {
+        let candidates = NSWorkspace.shared.runningApplications.filter {
+            $0.executableURL?.resolvingSymlinksInPath().standardizedFileURL.path == expected
+        }
+        diagnostics["matchingApplications"] = candidates.map {
+            ["pid": Int($0.processIdentifier), "activationPolicy": $0.activationPolicy.rawValue,
+             "terminated": $0.isTerminated] as [String:Any]
+        }
+        // Prefer the exact launched PID, then an unambiguous exact-path
+        // match. Never activate or click an unrelated FlashPilot instance.
+        let candidate = candidates.first { $0.processIdentifier == pid }
+            ?? (candidates.count == 1 ? candidates.first : nil)
+        let selectedPid = candidate?.processIdentifier ?? pid
+        diagnostics["selectedPid"] = Int(selectedPid)
+        if selectedPid != activatedPid {
+            app = AXUIElementCreateApplication(selectedPid)
+            if let candidate = candidate { _ = candidate.activate(options: []) }
+            _ = AXUIElementSetAttributeValue(app,kAXFrontmostAttribute as CFString,kCFBooleanTrue)
+            activatedPid = selectedPid
+        }
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(app,kAXWindowsAttribute as CFString,&value)
+        diagnostics["axWindowsError"] = error.rawValue
+        if error == .success, let windows = value as? [AXUIElement], let first = windows.first {
+            diagnostics["windowCount"] = windows.count
+            return first
+        }
+        diagnostics["windowCount"] = 0
+        for key in [kAXMainWindowAttribute, kAXFocusedWindowAttribute] {
+            if let value = attr(app,key), CFGetTypeID(value) == AXUIElementGetTypeID() {
+                return unsafeBitCast(value, to: AXUIElement.self)
+            }
+        }
+        return nil
+    }
     frame = window
     _ = AXUIElementSetAttributeValue(app,kAXFrontmostAttribute as CFString,kCFBooleanTrue)
     _ = AXUIElementPerformAction(window,kAXRaiseAction as CFString)

@@ -42,11 +42,13 @@ jobs:
         run: raco pkg install --auto --name flashpilot --link racket
       - name: Compile standalone domain before installing desktop frameworks
         run: raco make app/domain.rkt
+      - name: Install carrier-independent CLI update dependencies (pinned Waybill)
+        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4'
       - name: DoIP target configuration regression tests
         run: raco test tests/doip-target-config-test.rkt
       - name: Standalone domain regression tests
         run: raco test tests/standalone-domain-test.rkt
-      - name: Immutable offline verification evidence export
+      - name: Verify immutable evidence and failure recovery
         run: raco test app/verification-evidence.rkt app/verification-save.rkt app/verification-session.rkt
       - name: Install Rivet (pinned to the acceptance engine version)
         run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3'
@@ -58,7 +60,7 @@ jobs:
       - name: Compile replacement Glaze host
         shell: bash
         run: raco make host/main.rkt
-      - name: Compile native evidence save adapter
+      - name: Native evidence save adapter regression
         run: raco test host/verification-export.rkt
       - name: Glaze domain worker lifecycle regression
         run: raco test host/main.rkt
@@ -72,10 +74,12 @@ jobs:
         run: raco test app/mcp.rkt
       - name: Test (UDS/ISO-TP/flash plans/DTC/providers)
         run: raco test racket/flashpilot
-      - name: Install carrier-independent CLI update dependencies (pinned Waybill)
-        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4'
       - name: Offline signed CLI update trust tests (no release secrets)
         run: raco test tests/update-policy-test.rkt
+      - name: Offline authenticated CLI download and publication tests
+        run: raco test app/cli-update-download.rkt
+      - name: Isolated generated trust root and real CLI command regression
+        run: raco test tests/cli-update-trust-integration-test.rkt
       - name: CLI identity contract tests (--version, exit codes)
         run: raco test tests/cli-test.rkt
       - name: Sign five synthetic CLI archives and reject wrong trust key
@@ -109,6 +113,8 @@ jobs:
           version: '9.3'
       - name: Install CLI engine
         run: raco pkg install --auto --name flashpilot --link racket
+      - name: Install carrier-independent CLI update dependencies (pinned Waybill)
+        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4'
       - name: Build the same portable CLI staging used by release
         shell: bash
         run: bash scripts/build-cli-distribution.sh

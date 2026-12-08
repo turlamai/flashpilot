@@ -8,7 +8,8 @@
          racket/format
          racket/list
          racket/port
-         racket/string)
+         racket/string
+         "cli-update-command.rkt")
 
 (require flashpilot/core/contracts
          (only-in flashpilot/diagnostics/flash/engine exn:fail:flash?)
@@ -133,6 +134,8 @@
     "  flashpilot validate <plan.json>       lint a plan (overlap, sizes, gaps)\n"
     "  flashpilot odx-import <file.odx|.pdx> import ODX into a plan (subset)\n"
     "  flashpilot verify <plan.json>         plan + fingerprint checks only\n"
+    "  flashpilot update check --manifest FILE   inspect a signed local release feed\n"
+    "  flashpilot update download --manifest FILE --output DIRECTORY   download only\n"
     "  flashpilot transports                 adapter/protocol support matrix\n"
     "  flashpilot dtc [read|clear]           diagnostic trouble codes\n"
     "  flashpilot request <hex>              one raw UDS request\n"
@@ -336,6 +339,10 @@
     [(null? argv) (usage) 0]
     [(member (car argv) '("-h" "--help" "help")) (usage) 0]
     [(member (car argv) '("-v" "--version" "version")) (cmd-version)]
+    [(equal? (car argv) "update")
+     (define-values (result status) (cli-update-command (cdr argv) cli-version))
+     (print-result result)
+     status]
     [else
      (define command (string->symbol (string-downcase (car argv))))
      (define args (args->hash (cdr argv)))

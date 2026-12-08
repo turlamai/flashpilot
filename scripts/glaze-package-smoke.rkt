@@ -165,10 +165,19 @@
                           "-AppPid" (number->string (subprocess-pid child))
                           "-Output" (path->string interaction) "-Plan" (path->string plan))]
                    [(macosx)
-                    (list "/usr/bin/swift"
-                          (path->string (build-path root "scripts" "glaze-macos-interaction.swift"))
+                    ;; Use a compiled accessibility driver, matching the
+                    ;; existing macOS qualification approach. Record the
+                    ;; exact executable path for LaunchServices resolution.
+                    (define driver (build-path tmp "glaze-macos-ax"))
+                    (unless (system* "/usr/bin/swiftc"
+                                     (path->string (build-path root "scripts" "glaze-macos-interaction.swift"))
+                                     "-o" (path->string driver)
+                                     "-framework" "AppKit" "-framework" "ApplicationServices")
+                      (error 'package-smoke "macOS accessibility driver compilation failed"))
+                    (list (path->string driver)
                           (number->string (subprocess-pid child))
-                          (path->string interaction) (path->string plan))]))
+                          (path->string interaction) (path->string plan)
+                          (path->string executable))]))
                (define-values (driver _out driver-in _err)
                  (apply subprocess log #f 'stdout driver-args))
                (close-output-port driver-in)
@@ -177,6 +186,9 @@
                  (subprocess-wait driver)
                  (error 'package-smoke "native interaction driver timed out"))
                (unless (equal? (subprocess-status driver) 0)
+                 (flush-output log)
+                 (call-with-input-file (build-path interaction "launch.log")
+                   (lambda (in) (copy-port in (current-error-port))))
                  (error 'package-smoke "native interaction failed: ~a"
                         (subprocess-status driver))))
              (lambda ()
