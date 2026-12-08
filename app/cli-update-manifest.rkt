@@ -13,7 +13,7 @@
 (provide (struct-out update-artifact) (struct-out update-manifest)
          (struct-out update-candidate) (struct-out updater-config)
          version? rfc3339-now platform-symbol architecture-symbol
-         sha256-file/hex read-ed25519-private-key read-ed25519-public-key
+         sha256-file/hex read-ed25519-private-key read-ed25519-public-key decode-ed25519-public-key
          write-signed-manifest verify-signed-manifest select-update
          manifest->payload-bytes payload-bytes->manifest)
 
@@ -55,8 +55,10 @@
         (checked-key (datum->pk-key raw format (list libcrypto-factory)) #t))))
   (unless key (error 'cli-manifest "could not decode DER Ed25519 private key"))
   key)
+(define (decode-ed25519-public-key raw)
+  (checked-key (datum->pk-key raw 'SubjectPublicKeyInfo (list libcrypto-factory)) #f))
 (define (read-ed25519-public-key path)
-  (checked-key (datum->pk-key (file->bytes path) 'SubjectPublicKeyInfo (list libcrypto-factory)) #f))
+  (decode-ed25519-public-key (file->bytes path)))
 
 (define (artifact-json a)
   (hasheq 'platform (symbol->string (update-artifact-platform a))
