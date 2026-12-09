@@ -103,12 +103,23 @@ try:
     subprocess.run(["xdotool", "windowfocus", "--sync", window], check=True)
     subprocess.run(["xdotool", "key", "--window", window, "Escape"], check=True)
     phase("dialog-case: save")
+    # Do not use the closing dialog's cached AT-SPI objects. The next
+    # Zenity process owns a different native X11 window.
+    previous_window = window
+    def next_window():
+        candidate = native_window()
+        return candidate if candidate and candidate != previous_window else None
+    window = wait("new native save window", next_window)
+    subprocess.run(["xdotool", "windowfocus", "--sync", window], check=True)
     active = wait("save dialog", dialog)
     (OUTPUT / "save-accessibility.txt").write_text(dump(active), encoding="utf-8")
     def filename():
         # The GtkFileChooser save name is a single-line editable entry.
         # Match the accessible name or the explicit label relation.
-        for node in walk(active):
+        fresh = dialog()
+        if fresh is None:
+            return None
+        for node in walk(fresh):
             if node.getRole() not in (pyatspi.ROLE_TEXT, pyatspi.ROLE_ENTRY):
                 continue
             if not node.getState().contains(pyatspi.STATE_EDITABLE):
@@ -120,13 +131,31 @@ try:
             if any("name" in n.lower().replace("_", "") for n in names):
                 return node
         return None
-    entry = wait("save filename entry", filename)
-    entry.queryComponent().grabFocus()
-    # Use keyboard input rather than setting a mock returned path.
+    def entry_bounds():
+        node = filename()
+        if node is None:
+            return None
+        rect = node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+        return (rect.x, rect.y, rect.width, rect.height) if rect.width > 0 and rect.height > 0 else None
+    x, y, width, height = wait("visible save filename entry", entry_bounds)
+    # GTK4's AT-SPI grabFocus can fail even for an editable entry.
+    # A real pointer click on its exposed screen bounds followed by
+    # keyboard input exercises the same native user action.
+    subprocess.run(["xdotool", "mousemove", str(x + width // 2),
+                    str(y + height // 2), "click", "1"], check=True)
     subprocess.run(["xdotool", "key", "ctrl+a"], check=True)
-    subprocess.run(["xdotool", "type", "--clearmodifiers", "native-evidence.json"], check=True)
-    # Zenity 4 exposes the affirmative action as OK (older builds Save).
-    click(wait("save button", lambda: button(active, {"save", "ok"})))
+    subprocess.run(["xdotool", "type", "--clearmodifiers", str(OUTPUT / "native-evidence.json")], check=True)
+    def filename_entered():
+        node = filename()
+        if node is None:
+            return None
+        text = node.queryText()
+        value = text.getText(0, text.characterCount)
+        return True if value == str(OUTPUT / "native-evidence.json") else None
+    wait("exact native filename entered", filename_entered)
+    # Activate the real native default action through the focused entry.
+    # The Racket integration test checks the destination and every byte.
+    subprocess.run(["xdotool", "key", "Return"], check=True)
     phase("dialog-case: complete")
     if proc.wait(timeout=10) != 0:
         raise RuntimeError("native dialog test failed")
