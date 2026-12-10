@@ -61,3 +61,15 @@
 (check-rejected
  (hasheq 'segments (list (hasheq 'address "0x1000" 'data "AABB")
                          (hasheq 'address "0x1001" 'data "CC"))))
+
+;; Development builds fail closed before even opening the supplied file.
+(for ([argv (in-list '(("update" "check" "--manifest" "missing.json")
+                        ("update" "download" "--manifest" "missing.json" "--output" ".")))])
+  (define-values (out code) (run-cli argv))
+  (check-equal? code 1)
+  (check-equal? (hash-ref (string->jsexpr out) 'code) "update_trust_unconfigured"))
+(for ([argv (in-list '(("update") ("update" "check" "--manifest" "missing" "--key" "attacker")
+                        ("update" "download" "--manifest" "missing")))])
+  (define-values (out code) (run-cli argv))
+  (check-equal? code 2)
+  (check-equal? (hash-ref (string->jsexpr out) 'code) "validation"))
