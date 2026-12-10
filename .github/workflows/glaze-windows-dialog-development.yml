@@ -1,0 +1,34 @@
+name: Glaze Windows native dialog qualification
+on:
+  push:
+    branches: [migration/glaze-windows-dialog-qualification]
+permissions:
+  contents: read
+jobs:
+  windows-dialog:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install engine and pinned Glaze
+        shell: bash
+        run: |
+          raco pkg install --auto --name flashpilot --link racket
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+      - name: Exercise actual native cancellation and save
+        shell: pwsh
+        run: '& scripts/glaze-windows-dialog-smoke.ps1 -Output .glaze/acceptance/windows-native-dialog'
+      - name: Retain actual dialog evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flashpilot-native-dialog-windows
+          path: .glaze/acceptance/windows-native-dialog/
+          include-hidden-files: true
+          if-no-files-found: warn
