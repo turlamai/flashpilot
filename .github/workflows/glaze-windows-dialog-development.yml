@@ -1,4 +1,4 @@
-name: Glaze Windows native dialog qualification
+name: Glaze native dialog qualification
 on:
   push:
     branches: [migration/glaze-windows-dialog-qualification]
@@ -32,5 +32,64 @@ jobs:
         with:
           name: flashpilot-native-dialog-windows
           path: .glaze/acceptance/windows-native-dialog/
+          include-hidden-files: true
+          if-no-files-found: warn
+  macos-dialog:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: arm64 }
+          - { runner: macos-15-intel, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: ${{ matrix.arch }}
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install engine and existing production Glaze pin
+        run: |
+          raco pkg install --auto --name flashpilot --link racket
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+      - name: Exercise actual macOS native save panel
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$PWD/.glaze/acceptance/macos-native-dialog"
+          mkdir -p "$out"
+          swiftc scripts/glaze-macos-dialog-smoke.swift -o "$RUNNER_TEMP/dialog-driver" -framework AppKit -framework ApplicationServices
+          harness="$PWD/scripts/glaze-dialog-smoke.rkt"
+          cd "$out"
+          racket "$harness" "$out" > "$out/native-dialog.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            cat "$out/native-dialog.log"
+          }
+          trap cleanup EXIT
+          "$RUNNER_TEMP/dialog-driver" "$pid" "$out/native-dialog.log" "$out"
+          wait "$pid"
+          python3 - "$out" <<'PY'
+          import json, pathlib, sys
+          out = pathlib.Path(sys.argv[1])
+          report = json.loads((out / "dialog-report.json").read_text())
+          assert report["scope"] == "native-dialog-adapter-integration"
+          assert report["platform"] == "macos" and report["hardware"] == "none"
+          assert report["cancel"]["status"] == "cancelled"
+          assert report["save"]["status"] == "saved"
+          assert report["exactSnapshot"] is True
+          assert (out / "native-evidence.json").is_file()
+          PY
+      - name: Retain macOS dialog evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flashpilot-native-dialog-macos-${{ matrix.arch }}
+          path: .glaze/acceptance/macos-native-dialog/
           include-hidden-files: true
           if-no-files-found: warn
