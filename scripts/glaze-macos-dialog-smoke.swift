@@ -1,0 +1,106 @@
+import AppKit
+import ApplicationServices
+import Foundation
+
+// A standalone native adapter qualification, not a packaged UI test.
+// Every interaction is scoped to the exact child PID and its save panel.
+enum Failure: Error { case message(String) }
+func attr(_ e: AXUIElement, _ key: String) -> CFTypeRef? {
+    var v: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(e, key as CFString, &v) == .success else { return nil }
+    return v
+}
+func string(_ e: AXUIElement, _ key: String) -> String {
+    attr(e, key) as? String ?? ""
+}
+func nodes(_ root: AXUIElement, _ depth: Int = 0) -> [AXUIElement] {
+    guard depth < 16 else { return [root] }
+    return [root] + ((attr(root, kAXChildrenAttribute) as? [AXUIElement]) ?? []).flatMap { nodes($0, depth + 1) }
+}
+func wait<T>(_ description: String, _ probe: () -> T?) throws -> T {
+    let deadline = Date().addingTimeInterval(30)
+    repeat {
+        if let result = probe() { return result }
+        Thread.sleep(forTimeInterval: 0.2)
+    } while Date() < deadline
+    throw Failure.message("Timed out: \(description)")
+}
+guard CommandLine.arguments.count == 4,
+      let pid = Int32(CommandLine.arguments[1]) else {
+    throw Failure.message("usage: driver PID log output")
+}
+let log = URL(fileURLWithPath: CommandLine.arguments[2])
+let output = URL(fileURLWithPath: CommandLine.arguments[3])
+let app = AXUIElementCreateApplication(pid)
+let title = "Export verification evidence"
+func phase(_ name: String) throws {
+    _ = try wait(name) {
+        (try? String(contentsOf: log, encoding: .utf8))?.contains("dialog-case: " + name) == true ? true : nil
+    }
+}
+func snapshot(_ name: String) {
+    let rows = nodes(app).map { e in
+        ["role": string(e, kAXRoleAttribute), "subrole": string(e, kAXSubroleAttribute),
+         "title": string(e, kAXTitleAttribute), "description": string(e, kAXDescriptionAttribute)]
+    }
+    if let data = try? JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys]) {
+        try? data.write(to: output.appendingPathComponent(name + ".json"))
+    }
+}
+func panel(_ name: String) throws -> AXUIElement {
+    let result: AXUIElement = try wait(name) {
+        if let running = NSRunningApplication(processIdentifier: pid) {
+            _ = running.activate(options: [.activateIgnoringOtherApps])
+        }
+        let candidates = nodes(app).filter {
+            let role = string($0, kAXRoleAttribute)
+            return (role == kAXWindowRole || role == kAXSheetRole) &&
+                string($0, kAXTitleAttribute) == title
+        }
+        return candidates.count == 1 ? candidates[0] : nil
+    }
+    snapshot(name)
+    return result
+}
+func control(_ root: AXUIElement, role: String, name: String) -> AXUIElement? {
+    let candidates = nodes(root).filter {
+        string($0, kAXRoleAttribute) == role && string($0, kAXTitleAttribute) == name
+    }
+    return candidates.count == 1 ? candidates[0] : nil
+}
+func press(_ root: AXUIElement, _ name: String) throws {
+    let button = try wait(name) { control(root, role: kAXButtonRole, name: name) }
+    guard AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else {
+        throw Failure.message("AXPress failed: \(name)")
+    }
+}
+do {
+    guard AXIsProcessTrusted() else { throw Failure.message("AX permission not granted") }
+    try phase("cancel")
+    try press(panel("cancel-panel"), "Cancel")
+    try phase("save")
+    let save = try panel("save-panel")
+    // NSSavePanel starts in the harness working directory, but the
+    // harness checks the actual selected absolute path independently.
+    let field: AXUIElement = try wait("filename field") {
+        let fields = nodes(save).filter {
+            string($0, kAXRoleAttribute) == kAXTextFieldRole &&
+              (string($0, kAXDescriptionAttribute) == "Save As:" ||
+               string($0, kAXTitleAttribute) == "Save As:" ||
+               string($0, kAXIdentifierAttribute) == "saveAsNameTextField")
+        }
+        return fields.count == 1 ? fields[0] : nil
+    }
+    guard AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString,
+                                      "native-evidence.json" as CFString) == .success,
+          string(field, kAXValueAttribute) == "native-evidence.json" else {
+        throw Failure.message("Unable to set and read back filename")
+    }
+    try press(save, "Save")
+    try phase("complete")
+    print("Native macOS cancel/save completed")
+} catch {
+    snapshot("failure-accessibility")
+    print("native dialog qualification failed: \(error)")
+    exit(1)
+}
