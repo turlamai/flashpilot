@@ -63,7 +63,7 @@ jobs:
           out="$PWD/.glaze/acceptance/macos-native-dialog"
           mkdir -p "$out"
           swiftc scripts/glaze-macos-dialog-smoke.swift -o "$RUNNER_TEMP/dialog-driver" -framework AppKit -framework ApplicationServices
-          harness="$PWD/scripts/glaze-dialog-smoke.rkt"
+          harness="$PWD/scripts/glaze-macos-dialog-host.rkt"
           cd "$out"
           racket "$harness" "$out" > "$out/native-dialog.log" 2>&1 &
           pid=$!

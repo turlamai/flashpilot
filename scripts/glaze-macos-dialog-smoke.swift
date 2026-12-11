@@ -41,12 +41,25 @@ func phase(_ name: String) throws {
 }
 func snapshot(_ name: String) {
     let windows = (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+    var axValue: CFTypeRef?
+    let windowsStatus = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &axValue)
+    let running = NSRunningApplication(processIdentifier: pid)
+    let cgWindows = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []).filter {
+        ($0[kCGWindowOwnerPID as String] as? Int) == Int(pid)
+    }.map { row in
+        ["number": row[kCGWindowNumber as String] ?? NSNull(),
+         "layer": row[kCGWindowLayer as String] ?? NSNull(),
+         "name": row[kCGWindowName as String] ?? NSNull(),
+         "onscreen": row[kCGWindowIsOnscreen as String] ?? NSNull()]
+    }
+    print("AX diagnostic pid=\(pid) running=\(running != nil) activation=\(running?.activationPolicy.rawValue ?? -1) windowsStatus=\(windowsStatus.rawValue) windows=\(windows.count) CG=\(cgWindows)")
     let rows = (nodes(app) + windows.flatMap { nodes($0) }).prefix(300).map { e in
         ["role": string(e, kAXRoleAttribute), "subrole": string(e, kAXSubroleAttribute),
          "title": string(e, kAXTitleAttribute), "description": string(e, kAXDescriptionAttribute)]
     }
     if let data = try? JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys]) {
         try? data.write(to: output.appendingPathComponent(name + ".json"))
+        if let rendered = String(data: data, encoding: .utf8) { print(rendered) }
     }
 }
 func panel(_ name: String) throws -> AXUIElement {
