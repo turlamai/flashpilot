@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   actions: write
+  pull-requests: read
 
 concurrency:
   group: version-release-main
@@ -22,15 +23,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Validate approval, version and signing configuration
+      - name: Verify exact merged release PR authorization
         env:
-          RELEASE_APPROVED: ${{ vars.FLASHPILOT_STABLE_RELEASE_APPROVED }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: bash scripts/check-release-authorization.sh VERSION
+      - name: Validate version and signing configuration
+        env:
           UPDATE_ED25519_PRIVATE_KEY_B64: ${{ secrets.UPDATE_ED25519_PRIVATE_KEY_B64 }}
           UPDATE_ED25519_PUBLIC_KEY_B64: ${{ vars.UPDATE_ED25519_PUBLIC_KEY_B64 }}
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$RELEASE_APPROVED" == true ]] || { echo "::error::FLASHPILOT_STABLE_RELEASE_APPROVED must be true"; exit 1; }
           for name in UPDATE_ED25519_PRIVATE_KEY_B64 UPDATE_ED25519_PUBLIC_KEY_B64; do
             [[ -n "${!name:-}" ]] || { echo "::error::$name is missing"; exit 1; }
           done
