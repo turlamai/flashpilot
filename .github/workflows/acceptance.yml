@@ -33,7 +33,7 @@ jobs:
         run: |
           raco pkg install --auto --name flashpilot --link racket
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3"
-          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4"
+          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6"
       - name: Run executable acceptance contract
         shell: pwsh
         run: |
@@ -72,7 +72,7 @@ jobs:
         run: |
           raco pkg install --auto --name flashpilot --link racket
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3"
-          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4"
+          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6"
       - name: Run executable acceptance contract
         run: |
           set -euo pipefail
@@ -111,7 +111,7 @@ jobs:
             python3-pyatspi weston
           raco pkg install --auto --name flashpilot --link racket
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3"
-          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4"
+          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6"
       - name: Run executable acceptance contract
         run: |
           set -euo pipefail
@@ -155,7 +155,8 @@ jobs:
         shell: bash
         run: |
           raco pkg install --auto --name flashpilot --link racket
-          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#848230b0a28f4fba63ad7399a06745f2bbee474e'
       # macOS currently qualifies packaged window/API only. The
       # native AX driver remains available for explicit qualification;
       # do not interpret this smoke as equivalent to native interaction.
@@ -173,6 +174,10 @@ jobs:
           export WEBKIT_DISABLE_DMABUF_RENDERER=1
           export NO_AT_BRIDGE=0
           dbus-run-session -- xvfb-run -a racket scripts/glaze-package-smoke.rkt --interactive-linux
+      - name: Qualify actual Windows native evidence dialog cancellation and save
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '& scripts/glaze-windows-dialog-smoke.ps1 -Output .glaze/acceptance/native-dialog'
       - name: Qualify actual Linux native evidence dialog cancellation and save
         if: runner.os == 'Linux'
         run: |

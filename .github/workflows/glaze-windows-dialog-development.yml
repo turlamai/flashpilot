@@ -16,12 +16,12 @@ jobs:
           distribution: full
           variant: CS
           version: '9.3'
-      - name: Install engine and isolated Glaze fix candidate
+      - name: Install engine and fixed Glaze/Waybill pair
         shell: bash
         run: |
           raco pkg install --auto --name flashpilot --link racket
-          # Qualification only: turlamai/glaze#256; do not change the production pin.
-          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#3c8d3db55483bfb3cc19db48511a60bab8cd4aa8'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#848230b0a28f4fba63ad7399a06745f2bbee474e'
           raco test -l glaze/dialogs
       - name: Exercise actual native cancellation and save
         shell: pwsh
@@ -51,10 +51,11 @@ jobs:
           distribution: full
           variant: CS
           version: '9.3'
-      - name: Install engine and existing production Glaze pin
+      - name: Install engine and fixed Glaze/Waybill pair
         run: |
           raco pkg install --auto --name flashpilot --link racket
-          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#848230b0a28f4fba63ad7399a06745f2bbee474e'
       - name: Exercise actual macOS native save panel
         shell: bash
         run: |
@@ -67,12 +68,15 @@ jobs:
           racket "$harness" "$out" > "$out/native-dialog.log" 2>&1 &
           pid=$!
           cleanup() {
-            kill "$pid" 2>/dev/null || true
+            kill -KILL "$pid" 2>/dev/null || true
             wait "$pid" 2>/dev/null || true
             cat "$out/native-dialog.log"
           }
           trap cleanup EXIT
-          "$RUNNER_TEMP/dialog-driver" "$pid" "$out/native-dialog.log" "$out"
+          python3 - "$RUNNER_TEMP/dialog-driver" "$pid" "$out/native-dialog.log" "$out" <<'PY'
+          import subprocess, sys
+          subprocess.run(sys.argv[1:], check=True, timeout=150)
+          PY
           wait "$pid"
           python3 - "$out" <<'PY'
           import json, pathlib, sys

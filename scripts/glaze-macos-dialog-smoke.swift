@@ -33,13 +33,15 @@ let log = URL(fileURLWithPath: CommandLine.arguments[2])
 let output = URL(fileURLWithPath: CommandLine.arguments[3])
 let app = AXUIElementCreateApplication(pid)
 let title = "Export verification evidence"
+_ = AXUIElementSetMessagingTimeout(app, 1.0)
 func phase(_ name: String) throws {
     _ = try wait(name) {
         (try? String(contentsOf: log, encoding: .utf8))?.contains("dialog-case: " + name) == true ? true : nil
     }
 }
 func snapshot(_ name: String) {
-    let rows = nodes(app).map { e in
+    let windows = (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+    let rows = (nodes(app) + windows.flatMap { nodes($0) }).prefix(300).map { e in
         ["role": string(e, kAXRoleAttribute), "subrole": string(e, kAXSubroleAttribute),
          "title": string(e, kAXTitleAttribute), "description": string(e, kAXDescriptionAttribute)]
     }
@@ -52,7 +54,16 @@ func panel(_ name: String) throws -> AXUIElement {
         if let running = NSRunningApplication(processIdentifier: pid) {
             _ = running.activate(options: [.activateIgnoringOtherApps])
         }
-        let candidates = nodes(app).filter {
+        let windows = (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+        let focused = [kAXMainWindowAttribute, kAXFocusedWindowAttribute].compactMap { key -> AXUIElement? in
+            guard let value = attr(app, key), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            return unsafeBitCast(value, to: AXUIElement.self)
+        }
+        var unique: [AXUIElement] = []
+        for element in windows + focused + nodes(app) {
+            if !unique.contains(where: { CFEqual($0, element) }) { unique.append(element) }
+        }
+        let candidates = unique.filter {
             let role = string($0, kAXRoleAttribute)
             return (role == kAXWindowRole || role == kAXSheetRole) &&
                 string($0, kAXTitleAttribute) == title
