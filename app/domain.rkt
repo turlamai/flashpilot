@@ -210,15 +210,8 @@
     (jsexpr->string (verify-plan-result planPath))))
 
 ;; DTC read against the attached ECU.
-;; Runs the plan against the simulated bench ECU — the native-host flash
-;; execution surface. The engine's audited steps come back verbatim;
-;; every failure is a bounded JSON, never a dead screen. Plan paths that
-;; do not resolve on disk fall back to the bundled fixtures only in
-;; the legacy adapter. The replacement host requires the exact selected path.
-;; The Glaze simulator is a local, hardware-free execution surface.
-;; An ordinary valid real-bench plan can still contain a power-meter
-;; executable or a security plugin. Never run either through this surface.
-;; Legacy adapter and explicit CLI/DoIP provider contracts are unchanged.
+;; The desktop simulator accepts the exact selected plan and only built-in
+;; providers. No external command or real ECU operation is permitted here.
 (define (require-isolated-simulator! plan)
   (define guard (uds-flash-plan-power-guard plan))
   (when (and guard
@@ -233,20 +226,11 @@
     (verify-abort "simulator-provider-denied"
                   "simulator-provider-denied: only built-in or inline constant key derivers are allowed in the isolated simulator.")))
 
-(define (flash-plan-result plan-path allow-bundled-fallback?)
-  (define resolved
-    (if (or (not allow-bundled-fallback?)
-            (absolute-path? plan-path) (file-exists? plan-path))
-        plan-path
-        (let ([bundled (and (bundled-fixtures-dir)
-                            (build-path (bundled-fixtures-dir)
-                                        (last (explode-path (simplify-path plan-path)))))])
-          (if (and bundled (file-exists? bundled))
-              (path->string bundled)
-              plan-path))))
+(define (flash-plan-result plan-path)
+  (define resolved plan-path)
   (define-values (hardening plan*) (load-plan resolved))
   (require-plan-preflight! hardening plan*)
-  (unless allow-bundled-fallback? (require-isolated-simulator! plan*))
+  (require-isolated-simulator! plan*)
   ;; Stream the audited workflow to the hosts as it happens; the final
   ;; result still arrives through the RPC completion.
   (define result
@@ -278,7 +262,7 @@
           'steps '()
           'error message))
 
-(define (domain:flash-plan planPath #:allow-bundled-fallback? [allow-bundled-fallback? #t])
+(define (domain:flash-plan planPath)
   (with-handlers
       ([exn:verify-abort?
         (lambda (e)
@@ -306,12 +290,10 @@
         (lambda (e)
           (jsexpr->string
            (report-error-shape planPath (exn-message e))))])
-    (flash-plan-result planPath allow-bundled-fallback?)))
+    (flash-plan-result planPath)))
 
-;; Glaze and future entry points use exact selection, never the legacy
-;; basename fallback. Keep the legacy adapter working until it is retired.
-(define (domain:flash-plan-explicit planPath)
-  (domain:flash-plan planPath #:allow-bundled-fallback? #f))
+;; Descriptive alias for the sole exact-selection policy.
+(define domain:flash-plan-explicit domain:flash-plan)
 
 ;; Runs the plan over DoIP against a configured target — the real-target
 ;; path that mirrors the CLI (--transport doip --host H --reconnect N).

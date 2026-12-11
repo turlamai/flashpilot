@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, migration/remove-rivet]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -31,6 +31,9 @@ jobs:
       - name: Release version and carrier-neutral build gate
         shell: bash
         run: bash scripts/check-release-version.sh
+      - name: Reject retired desktop carrier dependencies
+        if: runner.os == 'Linux'
+        run: python3 scripts/check-desktop-carrier.py
       - name: Setup Racket
         uses: Bogdanp/setup-racket@v1.15
         with:
@@ -50,14 +53,10 @@ jobs:
         run: raco test tests/standalone-domain-test.rkt
       - name: Verify immutable evidence and failure recovery
         run: raco test app/verification-evidence.rkt app/verification-save.rkt app/verification-session.rkt
-      - name: Install Rivet (pinned to the acceptance engine version)
-        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3'
-      - name: Compile Rivet backend
-        run: raco make app/backend.rkt
-      - name: Install Glaze for replacement host
+      - name: Install Glaze desktop host
         shell: bash
         run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#848230b0a28f4fba63ad7399a06745f2bbee474e'
-      - name: Compile replacement Glaze host
+      - name: Compile Glaze host
         shell: bash
         run: raco make host/main.rkt
       - name: Native evidence save adapter regression

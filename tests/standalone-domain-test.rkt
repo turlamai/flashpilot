@@ -1,5 +1,6 @@
 #lang racket/base
-(require rackunit json racket/file racket/runtime-path "../app/domain.rkt")
+(require rackunit json racket/file racket/runtime-path "../app/domain.rkt"
+         flashpilot/diagnostics/doip/doip)
 
 (define-runtime-path examples "../examples")
 
@@ -30,7 +31,10 @@
   (check-equal? (hash-ref report 'schema) "flashpilot.report/v1")
   (check-true (hash-ref report 'ok))
   (check-equal? (hash-ref report 'transport) "sim-uds (embedded bench)")
-  (check-true (positive? (length (hash-ref report 'steps))))
+  (define expected-steps '("identity" "diagnostic-session" "security-access" "erase" "download" "verify" "ecu-reset"))
+  (check-equal? (map (lambda (s) (hash-ref s 'step)) (hash-ref report 'steps)) expected-steps)
+  (check-equal? (map (lambda (e) (hash-ref (cdr e) 'step)) (reverse events)) expected-steps)
+  (check-true (hash-ref (string->jsexpr (domain:dtc-read)) 'ok))
   (check-true (pair? events))
   (check-true (andmap (lambda (e) (and (eq? (car e) 'plan-progress)
                                        (hash? (cdr e)))) events))
@@ -151,3 +155,28 @@
                       out)))
       (check-true (hash-ref (string->jsexpr (domain:flash-plan-explicit (path->string path))) 'ok)))
     (lambda () (delete-file path))))
+
+(module+ test
+  ;; Preserve loopback DoIP reset/reconnect coverage without adding
+  ;; a real-target route to the desktop host.
+  (define server (start-simulated-doip-server #:close-on-reset? #t
+                                             #:refuse-seconds 2
+                                             #:enable-discovery #f))
+  (dynamic-wind
+    void
+    (lambda ()
+      (define port (simulated-doip-server-listen-port server))
+      (define connection
+        (jsexpr->string (hasheq 'host "127.0.0.1" 'port port
+                               'tester "0x0E00" 'ecu "0x0E10"
+                               'reconnectAttempts 6 'reconnectDelayMs 300)))
+      (define report
+        (string->jsexpr
+         (domain:flash-plan-remote (path->string (build-path examples "plan.sim.json"))
+                                   connection)))
+      (check-true (hash-ref report 'ok))
+      (check-equal? (hash-ref report 'schema) "flashpilot.report/v1")
+      (check-equal? (hash-ref report 'transport) (string-append "doip 127.0.0.1:" (number->string port)))
+      (check-equal? (map (lambda (s) (hash-ref s 'step)) (hash-ref report 'steps))
+                    '("identity" "diagnostic-session" "security-access" "erase" "download" "verify" "ecu-reset")))
+    (lambda () (simulated-doip-server-dispose! server))))
