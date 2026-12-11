@@ -32,7 +32,10 @@
     #:exists 'error
     (lambda (out)
       (write-json (hasheq 'scope "native-dialog-adapter-integration"
-                          'platform "linux" 'hardware "none"
+                          'platform (case (system-type 'os)
+                                      [(windows) "windows"]
+                                      [(macosx) "macos"]
+                                      [else "linux"]) 'hardware "none"
                           'cancel cancelled 'save saved
                           'exactSnapshot #t) out)))
   (mark "dialog-case: complete"))
