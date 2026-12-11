@@ -104,8 +104,8 @@ do {
     try press(panel("cancel-panel"), "Cancel")
     try phase("save")
     let save = try panel("save-panel")
-    // NSSavePanel starts in the harness working directory, but the
-    // harness checks the actual selected absolute path independently.
+    // The adapter supplies the working directory explicitly. The harness
+    // checks the actual selected absolute path and bytes independently.
     let field: AXUIElement = try wait("filename field") {
         let fields = nodes(save).filter {
             string($0, kAXRoleAttribute) == kAXTextFieldRole &&
@@ -115,12 +115,18 @@ do {
         }
         return fields.count == 1 ? fields[0] : nil
     }
+    _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
     guard AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString,
                                       "native-evidence.json" as CFString) == .success,
           string(field, kAXValueAttribute) == "native-evidence.json" else {
         throw Failure.message("Unable to set and read back filename")
     }
-    try press(save, "Save")
+    let saveButton = try wait("Save button") { control(save, role: kAXButtonRole, name: "Save") }
+    // The child may finish and destroy the AX endpoint before AXPress
+    // returns. Never press twice; require the independently verified
+    // complete marker even if the action reports a transport error.
+    let saveStatus = AXUIElementPerformAction(saveButton, kAXPressAction as CFString)
+    print("Save AXPress status=\(saveStatus.rawValue)")
     try phase("complete")
     print("Native macOS cancel/save completed")
 } catch {
