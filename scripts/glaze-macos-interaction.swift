@@ -13,7 +13,7 @@ func walk(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] {
     return [e] + (attr(e,kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap { walk($0,depth+1) }
 }
 func wait<T>(_ label: String, _ probe: () -> T?) throws -> T {
-    let deadline = Date().addingTimeInterval(25)
+    let deadline = Date().addingTimeInterval(45)
     while Date() < deadline {
         if let value = probe() { return value }
         Thread.sleep(forTimeInterval: 0.15)
@@ -66,9 +66,27 @@ do {
         diagnostics["selectedPid"] = Int(selectedPid)
         if selectedPid != activatedPid {
             app = AXUIElementCreateApplication(selectedPid)
-            if let candidate = candidate { _ = candidate.activate(options: []) }
-            _ = AXUIElementSetAttributeValue(app,kAXFrontmostAttribute as CFString,kCFBooleanTrue)
+            _ = AXUIElementSetMessagingTimeout(app, 1.0)
             activatedPid = selectedPid
+        }
+        // The first lookup can occur before LaunchServices registers
+        // the app. Retry activation after registration, not just when
+        // the numeric PID changes.
+        if let candidate = candidate, !candidate.isActive {
+            _ = candidate.activate(options: [])
+        }
+        let frontmost = AXUIElementSetAttributeValue(app,kAXFrontmostAttribute as CFString,kCFBooleanTrue)
+        diagnostics["axFrontmostStatus"] = frontmost.rawValue
+        let running = NSRunningApplication(processIdentifier: selectedPid)
+        diagnostics["registered"] = running != nil
+        diagnostics["activationPolicy"] = running?.activationPolicy.rawValue ?? -1
+        diagnostics["windowServer"] = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []).filter {
+            ($0[kCGWindowOwnerPID as String] as? Int) == Int(selectedPid)
+        }.map { row in
+            ["number": row[kCGWindowNumber as String] ?? NSNull(),
+             "layer": row[kCGWindowLayer as String] ?? NSNull(),
+             "name": row[kCGWindowName as String] ?? NSNull(),
+             "onscreen": row[kCGWindowIsOnscreen as String] ?? NSNull()]
         }
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app,kAXWindowsAttribute as CFString,&value)
@@ -121,6 +139,10 @@ do {
     try save()
 } catch {
     try? save()
+    if let data = try? JSONSerialization.data(withJSONObject: diagnostics, options: [.prettyPrinted, .sortedKeys]) {
+        FileHandle.standardError.write(data)
+        FileHandle.standardError.write(Data("\n".utf8))
+    }
     FileHandle.standardError.write(Data("Glaze macOS interaction failed: \(error)\n".utf8))
     exit(1)
 }
