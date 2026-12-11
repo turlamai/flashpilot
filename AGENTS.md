@@ -53,8 +53,8 @@ raco rivet acceptance
 
 ## 仓库特定规矩
 
-- Glaze 固定消费 `47bd2f09f5e21a1e9cfb34572f4d897f5a142944`（0.20.0），Waybill 固定消费 `9aee43188f6a6e3e2178e728d69cbf51aeb0dad4`。禁止漂移到 main；升级 pin 同步 CI、验收与发行。旧宿主 pin 只允许迁移验收使用，验收完成即删除。
-- 不得以 Racket/CLI 测试替代 GUI 交付证明。`racket scripts/glaze-package-smoke.rkt` 从临时应用源码副本构建实际 Glaze 分发包，删除该副本并移动分发目录后，在独立空目录启动并验证 12 项仿真/API 与原生窗口证据。该 smoke 不等于完整用户交互、安装/更新或 HIL 验收；完整替代前保留既有验收门禁。
+- Glaze 固定消费 `848230b0a28f4fba63ad7399a06745f2bbee474e`（0.20.0 开发基线，含已合并 #256），Waybill 固定消费 `7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6`（0.4.1）。禁止漂移到 main；升级 pin 同步 CI、验收与发行。旧宿主 pin 只允许迁移验收使用，验收完成即删除。
+- 不得以 Racket/CLI 测试替代 GUI 交付证明。`racket scripts/glaze-package-smoke.rkt` 从临时应用源码副本构建实际 Glaze 分发包，删除该副本并移动分发目录后，在独立空目录启动并验证 20 项仿真/API 与原生窗口证据。Product Acceptance 在 Windows/Linux 额外运行 `--interactive-windows` / `--interactive-linux`，通过系统无障碍接口验证六项真实操作；Windows 另运行 `scripts/glaze-windows-dialog-smoke.ps1`，验证原生对话框取消、保存和字节一致性；Linux 另运行 `scripts/glaze-linux-dialog-smoke.py`，使用真实 Zenity 对话框验证取消与保存、文件路径及快照字节一致性。macOS 目前仅通过打包窗口/API 检查，`--interactive-macos` 尚未通过真实 AX 窗口发现门禁；不得将其等同于原生交互验收。原生对话框专项为适配层集成测试，不等于正式页面全流程、安装/更新或 HIL 验收；完整替代前保留既有验收门禁。
 - 站点 `site/` 为生成+手维护混合，改 guide 先改 `docs/` 再按 pages.yml 流程同步。
 
 ## 组合定位（Portfolio placement）

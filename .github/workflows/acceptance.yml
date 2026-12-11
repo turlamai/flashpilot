@@ -33,7 +33,7 @@ jobs:
         run: |
           raco pkg install --auto --name flashpilot --link racket
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3"
-          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4"
+          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6"
       - name: Run executable acceptance contract
         shell: pwsh
         run: |
@@ -72,7 +72,7 @@ jobs:
         run: |
           raco pkg install --auto --name flashpilot --link racket
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3"
-          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4"
+          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6"
       - name: Run executable acceptance contract
         run: |
           set -euo pipefail
@@ -111,7 +111,7 @@ jobs:
             python3-pyatspi weston
           raco pkg install --auto --name flashpilot --link racket
           raco pkg install --auto --no-docs "https://github.com/turlamai/rivet.git#0db8b76396f70dde6d0a9c7935a0bd91d8c066f3"
-          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#9aee43188f6a6e3e2178e728d69cbf51aeb0dad4"
+          raco pkg install --auto --no-docs --skip-installed crypto "https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6"
       - name: Run executable acceptance contract
         run: |
           set -euo pipefail
@@ -146,25 +146,43 @@ jobs:
           distribution: full
           variant: CS
           version: '9.3'
-      - name: Install Linux native WebView runtime
+      - name: Install Linux native WebView, accessibility and dialog runtime
         if: runner.os == 'Linux'
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-1 xvfb dbus-x11 xauth
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-1 xvfb dbus-x11 xauth python3-pyatspi at-spi2-core xdotool zenity
       - name: Install engine and pinned Glaze
         shell: bash
         run: |
           raco pkg install --auto --name flashpilot --link racket
-          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#47bd2f09f5e21a1e9cfb34572f4d897f5a142944'
-      - name: Run packaged window and loopback API smoke
-        if: runner.os != 'Linux'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#848230b0a28f4fba63ad7399a06745f2bbee474e'
+      # macOS currently qualifies packaged window/API only. The
+      # native AX driver remains available for explicit qualification;
+      # do not interpret this smoke as equivalent to native interaction.
+      - name: Run packaged window and loopback API smoke on macOS
+        if: runner.os == 'macOS'
         shell: bash
         run: racket scripts/glaze-package-smoke.rkt
-      - name: Run real window and loopback API smoke on Linux
+      - name: Run Windows packaged smoke and actual native accessibility actions
+        if: runner.os == 'Windows'
+        shell: bash
+        run: racket scripts/glaze-package-smoke.rkt --interactive-windows
+      - name: Run Linux packaged smoke and actual native accessibility actions
         if: runner.os == 'Linux'
         run: |
           export WEBKIT_DISABLE_DMABUF_RENDERER=1
-          dbus-run-session -- xvfb-run -a racket scripts/glaze-package-smoke.rkt
+          export NO_AT_BRIDGE=0
+          dbus-run-session -- xvfb-run -a racket scripts/glaze-package-smoke.rkt --interactive-linux
+      - name: Qualify actual Windows native evidence dialog cancellation and save
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '& scripts/glaze-windows-dialog-smoke.ps1 -Output .glaze/acceptance/native-dialog'
+      - name: Qualify actual Linux native evidence dialog cancellation and save
+        if: runner.os == 'Linux'
+        run: |
+          export NO_AT_BRIDGE=0
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/glaze-linux-dialog-smoke.py .glaze/acceptance/native-dialog
       - name: Upload Glaze smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
