@@ -115,13 +115,42 @@ do {
         }
         return fields.count == 1 ? fields[0] : nil
     }
+    // AXValue alone can change the displayed string without committing
+    // AppKit's field editor. Exercise the actual keyboard editing path,
+    // scoped to the verified child PID and focused filename control.
     _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-    guard AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString,
-                                      "native-evidence.json" as CFString) == .success,
-          string(field, kAXValueAttribute) == "native-evidence.json" else {
-        throw Failure.message("Unable to set and read back filename")
+    _ = try wait("focused filename field") {
+        guard let focused = attr(app, kAXFocusedUIElementAttribute),
+              CFEqual(focused, field) else { return nil as Bool? }
+        return true
     }
-    let saveButton = try wait("Save button") { control(save, role: kAXButtonRole, name: "Save") }
+    func key(_ code: CGKeyCode, down: Bool, flags: CGEventFlags = [], text: String? = nil) throws {
+        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else {
+            throw Failure.message("Could not construct filename key event")
+        }
+        event.flags = flags
+        if let text = text {
+            let units = Array(text.utf16)
+            units.withUnsafeBufferPointer { buffer in
+                if let address = buffer.baseAddress {
+                    event.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: address)
+                }
+            }
+        }
+        event.postToPid(pid)
+    }
+    try key(0, down: true, flags: .maskCommand)
+    try key(0, down: false, flags: .maskCommand)
+    try key(0, down: true, text: "native-evidence.json")
+    try key(0, down: false, text: "native-evidence.json")
+    _ = try wait("filename readback") {
+        string(field, kAXValueAttribute) == "native-evidence.json" ? true : nil
+    }
+    let saveButton = try wait("enabled Save button") {
+        guard let button = control(save, role: kAXButtonRole, name: "Save"),
+              attr(button, kAXEnabledAttribute) as? Bool == true else { return nil as AXUIElement? }
+        return button
+    }
     // The child may finish and destroy the AX endpoint before AXPress
     // returns. Never press twice; require the independently verified
     // complete marker even if the action reports a transport error.
