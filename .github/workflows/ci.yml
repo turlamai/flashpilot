@@ -46,7 +46,7 @@ jobs:
       - name: Compile standalone domain before installing desktop frameworks
         run: raco make app/domain.rkt
       - name: Install carrier-independent CLI update dependencies (pinned Waybill)
-        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6'
+        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#bb13b2ec28991951343f244e4835b67fdcb895e2'
       - name: DoIP target configuration regression tests
         run: raco test tests/doip-target-config-test.rkt
       - name: Standalone domain regression tests
@@ -55,7 +55,7 @@ jobs:
         run: raco test app/verification-evidence.rkt app/verification-save.rkt app/verification-session.rkt
       - name: Install Glaze desktop host
         shell: bash
-        run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#848230b0a28f4fba63ad7399a06745f2bbee474e'
+        run: raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#b7c809b5f7fe5537cb41e9cd2fe32a0bc57120c2'
       - name: Compile Glaze host
         shell: bash
         run: raco make host/main.rkt
@@ -113,7 +113,7 @@ jobs:
       - name: Install CLI engine
         run: raco pkg install --auto --name flashpilot --link racket
       - name: Install carrier-independent CLI update dependencies (pinned Waybill)
-        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6'
+        run: raco pkg install --auto --no-docs --skip-installed crypto 'https://github.com/turlamai/waybill.git#bb13b2ec28991951343f244e4835b67fdcb895e2'
       - name: Build the same portable CLI staging used by release
         shell: bash
         run: bash scripts/build-cli-distribution.sh

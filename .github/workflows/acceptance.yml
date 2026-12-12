@@ -45,15 +45,8 @@ jobs:
         shell: bash
         run: |
           raco pkg install --auto --name flashpilot --link racket
-          # Temporary qualification only: isolate Glaze #261 on macOS.
-          # The normal pinned pair remains unchanged on other runners.
-          if [[ "${RUNNER_OS}" == macOS && "${GITHUB_REF_NAME}" == migration/remove-rivet ]]; then
-            raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/waybill.git#bb13b2ec28991951343f244e4835b67fdcb895e2'
-            raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#5e70fb0692bdebebff4eb6371218b54d70349b07'
-          else
-            raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/waybill.git#7309843c922fce7e4ff6b1b3b88bc8e5c519c0c6'
-            raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#848230b0a28f4fba63ad7399a06745f2bbee474e'
-          fi
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/waybill.git#bb13b2ec28991951343f244e4835b67fdcb895e2'
+          raco pkg install --auto --no-docs --skip-installed 'https://github.com/turlamai/glaze.git#b7c809b5f7fe5537cb41e9cd2fe32a0bc57120c2'
       # Native interaction remains mandatory after removing the old carrier.
       - name: Run macOS packaged smoke and actual native accessibility actions
         if: runner.os == 'macOS'
