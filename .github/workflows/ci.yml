@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, migration/remove-rivet]
+    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]

@@ -2,7 +2,7 @@ name: Product Acceptance
 
 on:
   push:
-    branches: [main, migration/remove-rivet]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
